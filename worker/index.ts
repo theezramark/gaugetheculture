@@ -4,6 +4,8 @@
 //   1. POST /api/subscribe  : check the form + Turnstile, then email a signed confirm link
 //   2. GET  /api/confirm    : show a "Confirm" button (link scanners open links, they don't press buttons)
 //   3. POST /api/confirm    : check the signature, then add the person to Resend
+// Plus:
+//   POST /api/resend-webhook: Resend tells us when a contact unsubscribes; we note the date in the consent record
 // Everything that isn't /api/* is served straight from the static site and never reaches this file.
 //
 // Privacy rule: never log email addresses.
@@ -16,11 +18,12 @@ interface Env {
   TURNSTILE_SECRET: string; // Turnstile secret key
   SIGNING_KEY: string; // long random string that signs confirm links
   CONSENT_DB: D1Like; // Cloudflare D1 database (EU jurisdiction) holding proof of consent
+  RESEND_WEBHOOK_SECRET?: string; // signing secret of the Resend webhook (starts with whsec_)
 }
 
 // Minimal shape of the D1 binding we use (avoids a types package).
 interface D1Like {
-  prepare(query: string): { bind(...values: unknown[]): { run(): Promise<unknown> } };
+  prepare(query: string): { bind(...values: unknown[]): { run(): Promise<{ meta?: { changes?: number } }> } };
 }
 
 // Proof of consent (GDPR Art. 7(1)). When the wording of the form or the confirm email changes,
@@ -46,6 +49,17 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
+
+    // The webhook has its own secret and its own checks, so a signup problem never blocks it.
+    if (url.pathname === '/api/resend-webhook') {
+      if (request.method !== 'POST') return new Response('Method not allowed', { status: 405, headers: SECURITY_HEADERS });
+      try {
+        return await resendWebhook(request, env);
+      } catch (err) {
+        console.error('webhook error:', err instanceof Error ? err.message : 'unknown');
+        return new Response('Error', { status: 500, headers: SECURITY_HEADERS }); // Resend retries later
+      }
+    }
 
     // Fail loudly if a secret or binding is missing (they live in the Cloudflare dashboard, not in code).
     const missing = missingConfig(env);
@@ -202,6 +216,90 @@ async function confirm(request: Request, env: Env): Promise<Response> {
   if (res.ok || res.status === 409) return redirect('/welcome/');
   console.error('resend contact failed:', res.status);
   return redirect('/oops/');
+}
+
+// ---------------------------------------------------------------- 4. Resend webhook (unsubscribe sync)
+// Resend signs each webhook with Svix: HMAC-SHA256 over "<svix-id>.<svix-timestamp>.<raw body>",
+// keyed with the base64 part of the secret after "whsec_". Docs:
+// https://resend.com/docs/dashboard/webhooks/verify-webhooks-requests
+// https://docs.svix.com/receiving/verifying-payloads/how-manual
+const WEBHOOK_TOLERANCE_SECONDS = 5 * 60; // refuse old or future-dated messages (replay protection)
+const WEBHOOK_MAX_BYTES = 64 * 1024;
+
+async function resendWebhook(request: Request, env: Env): Promise<Response> {
+  const plain = (status: number, text: string) => new Response(text, { status, headers: SECURITY_HEADERS });
+  const secret = (env.RESEND_WEBHOOK_SECRET ?? '').trim();
+  if (!secret || !env.CONSENT_DB) {
+    console.error('missing secret or binding:', !secret ? 'RESEND_WEBHOOK_SECRET' : 'CONSENT_DB');
+    return plain(503, 'Not configured'); // Resend retries, so nothing is lost while you add it
+  }
+
+  const id = request.headers.get('svix-id') ?? '';
+  const ts = request.headers.get('svix-timestamp') ?? '';
+  const sigHeader = request.headers.get('svix-signature') ?? '';
+  if (!id || !/^\d{1,12}$/.test(ts) || !sigHeader) return plain(400, 'Missing signature headers');
+  if (Math.abs(Date.now() / 1000 - Number(ts)) > WEBHOOK_TOLERANCE_SECONDS) {
+    console.warn('webhook rejected: timestamp outside tolerance');
+    return plain(401, 'Bad timestamp');
+  }
+
+  const raw = await request.text(); // the RAW body: the signature covers these exact bytes
+  if (raw.length > WEBHOOK_MAX_BYTES) return plain(413, 'Too large');
+  if (!(await svixSignatureOk(secret, id, ts, raw, sigHeader))) {
+    console.warn('webhook rejected: bad signature');
+    return plain(401, 'Bad signature');
+  }
+
+  let event: { type?: string; data?: { email?: unknown; unsubscribed?: unknown } };
+  try {
+    event = JSON.parse(raw);
+  } catch {
+    return plain(400, 'Bad JSON');
+  }
+
+  // Only "contact.updated" with unsubscribed: true matters. Everything else gets a 200, so Resend stops retrying.
+  if (event.type !== 'contact.updated' || event.data?.unsubscribed !== true) {
+    console.log('webhook ignored:', String(event.type ?? 'unknown').slice(0, 40));
+    return plain(200, 'Ignored');
+  }
+  const email = String(event.data.email ?? '').trim().toLowerCase();
+  if (!isValidEmail(email)) return plain(200, 'Ignored');
+
+  // Note the date on every open consent row for this address. Never overwrite an earlier date.
+  // A person who signs up again later gets a NEW row (with an empty unsubscribed_at), so old proof stays intact.
+  const result = await env.CONSENT_DB.prepare(
+    'UPDATE consents SET unsubscribed_at = ? WHERE email = ? AND unsubscribed_at IS NULL',
+  )
+    .bind(new Date().toISOString(), email)
+    .run();
+  console.log('webhook unsubscribe recorded, rows changed:', result?.meta?.changes ?? 'unknown'); // never the email
+  return plain(200, 'OK');
+}
+
+async function svixSignatureOk(secret: string, id: string, ts: string, body: string, header: string): Promise<boolean> {
+  let keyBytes: Uint8Array;
+  try {
+    keyBytes = Uint8Array.from(atob(secret.replace(/^whsec_/, '')), (c) => c.charCodeAt(0));
+  } catch {
+    console.error('RESEND_WEBHOOK_SECRET is not valid base64 after whsec_');
+    return false;
+  }
+  const key = await crypto.subtle.importKey('raw', keyBytes, { name: 'HMAC', hash: 'SHA-256' }, false, ['verify']);
+  const signed = enc.encode(`${id}.${ts}.${body}`);
+  // The header can hold several signatures ("v1,abc v1,def"). One valid v1 signature is enough.
+  for (const part of header.split(' ')) {
+    const [version, value] = part.split(',');
+    if (version !== 'v1' || !value) continue;
+    let sig: Uint8Array;
+    try {
+      sig = Uint8Array.from(atob(value), (c) => c.charCodeAt(0));
+    } catch {
+      continue;
+    }
+    // crypto.subtle.verify compares in constant time.
+    if (await crypto.subtle.verify('HMAC', key, sig, signed)) return true;
+  }
+  return false;
 }
 
 // ---------------------------------------------------------------- helpers

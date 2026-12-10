@@ -3,7 +3,7 @@
 // RULE: whenever a service that touches visitor or subscriber data is added or removed,
 // update this page AND the data map in the project's legal-compliance-checklist.md.
 import Base from '../layouts/Base.astro';
-const updated = 'November 18, 2026';
+const updated = 'December 10, 2026';
 ---
 <Base title="Privacy" description="How Gauge the Culture handles your data." signup={false}>
   <article class="wrap legal">
@@ -29,10 +29,10 @@ const updated = 'November 18, 2026';
       <h2>When you subscribe</h2>
       <p>We use your email address only to send you the newsletter. Legal basis: your consent (Art. 6(1)(a) GDPR).</p>
       <p>We use double opt-in. After you submit the form, we email you a confirmation link. You are subscribed only after you confirm.</p>
-      <p>When you confirm, we store a consent record: your email address, when you signed up, when you confirmed, and which version of the form and confirmation email you saw. We need this to prove your consent (Art. 7(1) and Art. 6(1)(c) GDPR). It is stored in a Cloudflare D1 database located in the EU.</p>
+      <p>When you confirm, we store a consent record: your email address, when you signed up, when you confirmed, and which version of the form and confirmation email you saw. If you unsubscribe, we add the date you did. We need this to prove your consent (Art. 7(1) and Art. 6(1)(c) GDPR). It is stored in a Cloudflare D1 database located in the EU.</p>
       <p>To stop bots, the form uses Cloudflare Turnstile. It checks signals such as your IP address, browser type and connection details. Legal basis: our legitimate interest in protecting the form (Art. 6(1)(f) GDPR). Cloudflare also uses this data to improve its bot detection, as its own controller. See the <a href="https://www.cloudflare.com/turnstile-privacy-policy/" rel="noopener">Turnstile Privacy Addendum</a>.</p>
       <p>The newsletter is sent with Resend. Resend stores your email address and delivery information for us. We do not track whether you open our emails or click links in them.</p>
-      <p>You can withdraw your consent at any time. Use the unsubscribe link in any email, or write to us. We then stop sending and keep only a note that you unsubscribed, so we never email you again by mistake.</p>
+      <p>You can withdraw your consent at any time. Use the unsubscribe link in any email, or write to us. We then stop sending and keep only a note that you unsubscribed, so we never email you again by mistake. Resend tells our server when you unsubscribe, and we add that date to your consent record.</p>
 
       <h2>When you email us</h2>
       <p>Mail to hello@gaugetheculture.com is forwarded by Cloudflare Email Routing to our Gmail mailbox (Google). We use your message only to reply. Legal basis: Art. 6(1)(f) GDPR.</p>
