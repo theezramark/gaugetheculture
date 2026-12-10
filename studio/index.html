@@ -107,7 +107,7 @@ main{padding:24px max(3vw,16px) 64px}
   <div class="meta">
     <div class="f"><label for="num">Issue no.</label><input id="num" type="number" min="1" inputmode="numeric"></div>
     <div class="f"><label for="topic">Topic</label><select id="topic"></select></div>
-    <div class="f"><label for="date">Sunday it goes out</label><input id="date" type="date"></div>
+    <div class="f"><label for="date">Publish date</label><input id="date" type="date"></div>
     <div class="f"><label>Reading time</label><output id="mins">1 min</output></div>
   </div>
   <input class="ttl" id="title" placeholder="Title of the essay" aria-label="Title">
@@ -257,11 +257,11 @@ let db = null, issues = [], cur = null, saveTimer = null, saving = false, dirty 
 const LS = 'gtc-studio-local';
 
 function localDate(d) { return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
-function nextSunday() { const d = new Date(); d.setDate(d.getDate() + ((7 - d.getDay()) % 7 || 7)); return localDate(d); }
+
 function blank() {
   const n = issues.reduce((m, i) => Math.max(m, +i.number || 0), 0) + 1;
   const s = SAMPLES.horse;
-  return { id: 'i' + Date.now().toString(36), number: n, title: '', dek: '', topic: 'Television', date: nextSunday(), html: '', markdown: '', art: '', bg: PALETTE.lavender, numberColor: PALETTE.cream, status: 'draft', updatedAt: Date.now(), subject: '' };
+  return { id: 'i' + Date.now().toString(36), number: n, title: '', dek: '', topic: 'Television', date: localDate(new Date()), html: '', markdown: '', art: '', bg: PALETTE.lavender, numberColor: PALETTE.cream, status: 'draft', updatedAt: Date.now(), subject: '' };
 }
 
 // ---------- tabs ----------

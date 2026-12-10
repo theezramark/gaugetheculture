@@ -128,7 +128,7 @@ ${withEndMark(styleBody(body), endMark)}
 </td></tr>
 
 <tr><td class="pad tx3" style="padding:28px 32px 0;${small}">
-  <p style="margin:0 0 8px">You get this email because you subscribed at <a class="link" href="${SITE}" style="color:${C.tx3}">gaugetheculture.com</a>. One essay, every other Sunday.</p>
+  <p style="margin:0 0 8px">You get this email because you subscribed at <a class="link" href="${SITE}" style="color:${C.tx3}">gaugetheculture.com</a>.</p>
   <p style="margin:0 0 8px"><a class="link" href="{{{RESEND_UNSUBSCRIBE_URL}}}" style="color:${C.tx3};text-decoration:underline">Unsubscribe</a> · <a class="link" href="${SITE}/privacy/" style="color:${C.tx3}">Privacy</a></p>
   <p style="margin:0">Gauge the Culture</p>
 </td></tr>

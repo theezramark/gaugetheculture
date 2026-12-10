@@ -1,8 +1,7 @@
-// Site behaviour: the phone menu, the hero entrance and the statement that lights up.
+// Site behaviour: the phone menu and the hero entrance.
 // Plain script, no libraries, no network calls. Everything reads fine without it.
 (function () {
   var root = document.documentElement;
-  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // ---- Phone and tablet menu: a full-screen sheet ----
   var toggle = document.querySelector('[data-menu-toggle]');
@@ -50,27 +49,4 @@
   }
   document.querySelectorAll('[data-enter] [data-enter-item]').forEach(function (el, i) { el.style.setProperty('--i', i); });
 
-  // ---- Statement: words light up as the section scrolls through the screen ----
-  var st = document.querySelector('[data-statement]');
-  if (st && !reduce) {
-    var text = st.textContent.trim();
-    st.innerHTML = text.split(/\s+/).map(function (w) {
-      return '<span class="sw">' + w.replace(/[&<>]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]; }) + '</span>';
-    }).join(' ');
-    var spans = st.querySelectorAll('.sw');
-    var ticking = false;
-    var update = function () {
-      ticking = false;
-      var r = st.getBoundingClientRect();
-      var vh = window.innerHeight;
-      // 0 when the statement's top reaches 85% of the screen, 1 when its bottom reaches 45%.
-      var p = (vh * 0.85 - r.top) / (vh * 0.85 - vh * 0.45 + r.height);
-      p = Math.max(0, Math.min(1, p));
-      var lit = Math.round(p * spans.length);
-      for (var i = 0; i < spans.length; i++) spans[i].classList.toggle('is-lit', i < lit);
-    };
-    window.addEventListener('scroll', function () { if (!ticking) { ticking = true; requestAnimationFrame(update); } }, { passive: true });
-    window.addEventListener('resize', update);
-    update();
-  }
 })();
