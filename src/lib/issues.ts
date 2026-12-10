@@ -21,16 +21,6 @@ export function pad(n: number): string {
   return String(n).padStart(2, '0');
 }
 
-/** Color of the number printed on each topic's stamp cover. */
-export const STAMP_NUMBER_COLOR: Record<string, string> = {
-  Television: '#150e2e',
-  'The World': '#150e2e',
-  Film: '#f5fbd9',
-  Music: '#f5fbd9',
-  Politics: '#f5fbd9',
-  Books: '#150e2e',
-};
-
 /** Plain text of the first paragraphs of an issue (for the home page excerpt). */
 export function excerpt(issue: Issue, count = 2): string[] {
   const blocks = (issue.body ?? '')

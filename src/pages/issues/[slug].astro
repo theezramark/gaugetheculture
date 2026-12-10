@@ -4,6 +4,7 @@
 import Base from '../../layouts/Base.astro';
 import Stamp from '../../components/Stamp.astro';
 import { render } from 'astro:content';
+import { existsSync } from 'node:fs';
 import { getIssues, issueUrl, formatDate, ARROW, type Issue } from '../../lib/issues';
 
 export async function getStaticPaths() {
@@ -17,8 +18,10 @@ const { Content } = await render(issue);
 const d = issue.data;
 const others = (await getIssues()).filter((i) => i.id !== issue.id).slice(0, 3);
 const iso = d.date.toISOString().slice(0, 10);
+// Share picture made by scripts/stamp-og.cjs. Falls back to the site picture if it doesn't exist.
+const shareImage = existsSync(`public/og/${d.number}.png`) ? `/og/${d.number}.png` : undefined;
 ---
-<Base title={d.title} description={d.dek} active="Issues" published={d.date}>
+<Base title={d.title} description={d.dek} active="Issues" published={d.date} image={shareImage} imageAlt={shareImage ? `Stamp for issue ${d.number}: ${d.title}` : undefined}>
   <article>
     <header class="wrap article-head">
       <p class="article-head__crumbs">

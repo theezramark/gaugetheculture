@@ -16,7 +16,7 @@ const issues = defineCollection({
     topic: z.enum(TOPICS),
     date: z.coerce.date(),
     readMinutes: z.number().int().positive(),
-    cover: z.string().optional(), // path in /public, e.g. /covers/16.svg
+    cover: z.string().optional(), // stamp picture in /public, e.g. /stamps/17.svg (npm run stamp -- 17)
     draft: z.boolean().default(false), // drafts never get built
   }),
 });

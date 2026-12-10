@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 328 428" data-number-color="#f5fbd9">
+  <!-- Sample: a record sliding out of its sleeve. -->
+  <rect width="328" height="428" fill="#0b5ee6"/>
+  <rect x="28" y="150" width="196" height="196" fill="#a68de3"/>
+  <path d="M28 150 H224 V346 H28 Z" fill="none" stroke="#150e2e" stroke-width="4"/>
+  <circle cx="200" cy="248" r="104" fill="#150e2e"/>
+  <g fill="none" stroke="#f5fbd9" stroke-opacity=".18" stroke-width="2">
+    <circle cx="200" cy="248" r="92"/><circle cx="200" cy="248" r="80"/><circle cx="200" cy="248" r="68"/><circle cx="200" cy="248" r="56"/>
+  </g>
+  <circle cx="200" cy="248" r="38" fill="#ff8a3d"/>
+  <circle cx="200" cy="248" r="6" fill="#150e2e"/>
+  <path d="M176 172 C200 164 226 170 244 186" fill="none" stroke="#f5fbd9" stroke-width="6" stroke-linecap="round" opacity=".7"/>
+  <rect x="28" y="150" width="70" height="196" fill="#a68de3"/>
+  <path d="M98 150 V346" stroke="#150e2e" stroke-width="4"/>
+  <circle cx="60" cy="190" r="14" fill="#ffe363"/>
+</svg>
