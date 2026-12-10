@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // GTC Studio, offline. Start it from the repo folder:  npm run studio
 // It serves the Studio page to this computer only (127.0.0.1), keeps drafts in studio/drafts/,
-// writes issue files into this repo, and runs a fixed set of git commands. No internet needed,
+// writes issue files into this repo, and runs a fixed list of git, gh and curl commands. No internet needed,
 // except for the final `git push`.
 //
 // Safety: it listens on 127.0.0.1 only, checks the Host header (blocks DNS-rebinding tricks),
@@ -44,24 +44,38 @@ async function body(req) {
   for await (const c of req) { size += c.length; if (size > MAX_BODY) throw Object.assign(new Error('Too large'), { status: 413 }); chunks.push(c); }
   try { return JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}'); } catch { throw Object.assign(new Error('Bad JSON'), { status: 400 }); }
 }
-function git(args) {
+
+// Drafts are readable files: <number>-<slug>.md and <number>-<slug>.stamp.svg. Published ones move to Published/.
+const DRAFT_NAME = /^\d{1,4}-[a-z0-9-]{1,70}\.(md|stamp\.svg)$/;
+async function listDrafts() {
+  await mkdir(DRAFTS, { recursive: true });
+  const files = [];
+  for (const f of await readdir(DRAFTS)) if (DRAFT_NAME.test(f)) files.push({ name: f, text: await readFile(path.join(DRAFTS, f), 'utf8') });
+  return files;
+}
+// The only commands the page may run (same list the desktop app uses). Nothing you type ends up in them.
+const SLUG = '[a-z0-9-]{1,70}', BR = 'issue-[a-z0-9-]{1,55}';
+const FILE = String.raw`(src/content/issues/\d{1,4}-[a-z0-9-]{1,60}\.md|stamps/art/\d{1,4}\.svg|public/stamps/\d{1,4}\.svg|public/og/\d{1,4}\.png)`;
+const NODE = 'source ~/.nvm/nvm.sh >/dev/null 2>&1; node';
+const esc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const COMMANDS = [
+  `git status --porcelain --branch`, `gh auth status`, `${esc(NODE)} --version`,
+  `git fetch origin`, `git switch -c (${BR}) origin/main \\|\\| git switch \\1`, `git add --( ${FILE})+`,
+  `git diff --cached --quiet \\|\\| git commit -m 'Add issue \\d{1,4}'`, `git push -u origin ${BR}`,
+  `gh pr view ${BR} --json url --jq \\.url`, `gh pr create --base main --head ${BR} --title 'Issue \\d{1,4}' --body 'Published from GTC Studio\\.'`,
+  `gh pr checks ${BR}`, `gh pr merge ${BR} --squash --delete-branch`,
+  `curl -s -o /dev/null -w '%\\{http_code\\}' https://gaugetheculture\\.com/issues/${SLUG}/`,
+  `${esc(NODE)} scripts/create-broadcast\\.mjs ${SLUG} --yes --from-live`, `git switch main && git pull --ff-only`,
+].map((c) => new RegExp(`^${c}$`));
+function run(cmd, input) {
   return new Promise((resolve) => {
-    const p = spawn('git', args, { cwd: REPO, shell: false });
+    const p = spawn('bash', ['-lc', cmd], { cwd: REPO, shell: false });
     let out = '';
     p.stdout.on('data', (d) => (out += d)); p.stderr.on('data', (d) => (out += d));
     p.on('error', (e) => resolve({ code: 1, out: e.message }));
     p.on('close', (code) => resolve({ code, out: out.trim() }));
+    if (input) p.stdin.write(input); p.stdin.end();
   });
-}
-
-async function listDrafts() {
-  await mkdir(DRAFTS, { recursive: true });
-  const out = [];
-  for (const f of await readdir(DRAFTS)) {
-    if (!/^[a-z0-9]{1,40}\.json$/.test(f)) continue;
-    try { out.push(JSON.parse(await readFile(path.join(DRAFTS, f), 'utf8'))); } catch { /* skip a broken file */ }
-  }
-  return out;
 }
 
 const server = http.createServer(async (req, res) => {
@@ -76,17 +90,29 @@ const server = http.createServer(async (req, res) => {
     if (!url.pathname.startsWith('/api/')) return send(res, 404, { error: 'Not found' });
     if (!tokenOk(req)) return send(res, 401, { error: 'Open the link printed in the terminal (the token is missing or old).' });
 
-    if (req.method === 'GET' && url.pathname === '/api/info') {
-      return send(res, 200, { repo: REPO, drafts: await listDrafts() });
-    }
-    const draft = url.pathname.match(/^\/api\/drafts\/([a-z0-9]{1,40})$/);
-    if (draft && req.method === 'PUT') {
-      const doc = await body(req);
-      if (doc.id !== draft[1]) return send(res, 400, { error: 'Draft id mismatch' });
-      await mkdir(DRAFTS, { recursive: true });
-      const file = path.join(DRAFTS, `${draft[1]}.json`);
-      await writeFile(file + '.tmp', JSON.stringify(doc, null, 2)); await rename(file + '.tmp', file); // never leave half a file
+    if (req.method === 'GET' && url.pathname === '/api/drafts') return send(res, 200, { files: await listDrafts() });
+    const dname = url.pathname.match(/^\/api\/drafts\/([^/]+)$/);
+    if (dname && req.method === 'PUT') {
+      const name = decodeURIComponent(dname[1]); if (!DRAFT_NAME.test(name)) return send(res, 400, { error: 'Bad draft name' });
+      const { text } = await body(req); await mkdir(DRAFTS, { recursive: true });
+      const file = path.join(DRAFTS, name); await writeFile(file + '.tmp', String(text)); await rename(file + '.tmp', file); // never half a file
       return send(res, 200, { ok: true });
+    }
+    if (req.method === 'POST' && url.pathname === '/api/drafts-rename') {
+      const { from, to } = await body(req); if (!DRAFT_NAME.test(String(from)) || !DRAFT_NAME.test(String(to))) return send(res, 400, { error: 'Bad draft name' });
+      if (existsSync(path.join(DRAFTS, from))) await rename(path.join(DRAFTS, from), path.join(DRAFTS, to));
+      return send(res, 200, { ok: true });
+    }
+    if (req.method === 'POST' && url.pathname === '/api/drafts-archive') {
+      const { names } = await body(req); if (!Array.isArray(names) || !names.every((n) => DRAFT_NAME.test(String(n)))) return send(res, 400, { error: 'Bad draft name' });
+      await mkdir(path.join(DRAFTS, 'Published'), { recursive: true });
+      for (const n of names) if (existsSync(path.join(DRAFTS, n))) await rename(path.join(DRAFTS, n), path.join(DRAFTS, 'Published', n));
+      return send(res, 200, { ok: true });
+    }
+    if (req.method === 'POST' && url.pathname === '/api/run') {
+      const { cmd, input } = await body(req);
+      if (!COMMANDS.some((re) => re.test(String(cmd)))) return send(res, 400, { error: 'That command is not on the allowed list.' });
+      return send(res, 200, await run(String(cmd), input ? String(input) : ''));
     }
     if (req.method === 'POST' && url.pathname === '/api/save') {
       const { files } = await body(req);
@@ -101,27 +127,6 @@ const server = http.createServer(async (req, res) => {
         written.push(`${existed ? 'Updated' : 'Wrote'} ${f.path}`);
       }
       return send(res, 200, { written });
-    }
-    if (req.method === 'POST' && url.pathname === '/api/git') {
-      const { branch, files, message } = await body(req);
-      if (!/^issue-\d{1,4}-[a-z0-9-]{1,50}$/.test(String(branch))) return send(res, 400, { error: 'Bad branch name' });
-      if (!Array.isArray(files) || !files.every((f) => ALLOWED.some((re) => re.test(String(f))))) return send(res, 400, { error: 'Bad file list' });
-      if (!/^Add issue \d{1,4}$/.test(String(message))) return send(res, 400, { error: 'Bad message' });
-      const log = []; let committed = false;
-      const run = async (args, okIfFails = false) => { log.push('> git ' + args.join(' ')); const r = await git(args); if (r.out) log.push(r.out); return r.code === 0 || okIfFails; };
-      const current = (await git(['rev-parse', '--abbrev-ref', 'HEAD'])).out;
-      if (current !== branch) {
-        await run(['fetch', 'origin'], true); // offline: fails, then we branch from the last known main
-        const exists = (await git(['rev-parse', '--verify', '--quiet', `refs/heads/${branch}`])).code === 0;
-        if (!(await run(exists ? ['switch', branch] : ['switch', '-c', branch, 'origin/main']))) return send(res, 200, { log, committed, pushed: false });
-      }
-      if (!(await run(['add', '--', ...files]))) return send(res, 200, { log, committed, pushed: false });
-      const staged = (await git(['diff', '--cached', '--quiet'])).code !== 0;
-      if (staged) { if (!(await run(['commit', '-m', message]))) return send(res, 200, { log, committed, pushed: false }); }
-      else log.push('Nothing new to commit.');
-      committed = true;
-      const pushed = await run(['push', '-u', 'origin', branch]);
-      return send(res, 200, { log, committed, pushed });
     }
     return send(res, 404, { error: 'Not found' });
   } catch (err) {

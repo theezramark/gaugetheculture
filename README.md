@@ -33,25 +33,23 @@ npm install -D wrangler@latest    # Cloudflare's command line tool
 npm run dev                       # open http://localhost:4321
 ```
 
-## Write a new issue (the easy way)
+## Write and publish with GTC Studio
 
-Open **GTC Studio** (https://claude.ai/artifact/9UBf33U5Lh8K6NkQ8LFeKJ). Write the essay on the Write tab,
-draw the stamp on the Stamp tab, then press **Mark as ready** on the Publish tab and tell Claude:
-"Publish issue N from the Studio." Claude opens a pull request; you merge it.
+**The app (Claude desktop app, installed as "GTC Studio")**
+- Drafts are files in `Documents\GTC Drafts`: one `.md` file per draft (open it in any text app) and its
+  stamp art as `.stamp.svg`. Published drafts move to `GTC Drafts\Published`.
+- Publish tab, one time: paste the repo folder (`explorer.exe .` in WSL shows it), press **Check setup**.
+  It needs git, Node.js and the GitHub CLI signed in (`sudo apt install gh`, then `gh auth login`).
+- **Publish now** does everything: saves the issue into the repo, pushes a branch, opens the pull request,
+  waits for the green check, merges, waits until the page is live, then creates the email as a **draft** in
+  Resend (only if you paste a Resend key; it is never saved). You still send the email yourself in Resend.
+- If the check is red, nothing is merged.
 
-## GTC Studio offline (no internet needed)
+**Offline (no internet for writing):** `npm run studio`, then open the link it prints. Same app; drafts
+live in `studio/drafts/` (never committed). Publishing needs the internet.
 
-From the repo folder in your Ubuntu (WSL) terminal:
-
-```bash
-npm run studio
-```
-
-It prints a link like `http://127.0.0.1:4322/?t=...`. Open it in your browser. Drafts are saved in
-`studio/drafts/` (never committed). On the Publish tab, **Save issue files** writes the issue into the
-repo, and **Run these commands** commits it on a new branch and pushes it. Without internet the
-commit still happens; press the button again when you are online to push. Drawing with Claude needs
-the online Studio; draw there, download the art, and upload it in the offline Studio.
+**In the browser on claude.ai:** drafts are saved to your claude.ai account. Press **Mark as ready** and tell
+Claude "Publish issue N from the Studio".
 
 ## Write a new issue (by hand)
 
@@ -65,6 +63,7 @@ the online Studio; draw there, download the art, and upload it in the offline St
 1. Merge the issue to `main` (it goes live on the site).
 2. On your computer: `git pull`, then `npm run build`.
 3. Run `npm run broadcast -- 1-your-title` (the issue's file name without `.md`).
+   Or add `--from-live` to use the email from the live site instead of your local build.
 4. Type `yes`, then paste a Resend **Full access** key when asked. Input is hidden and not saved.
 5. The script creates a **draft**. Nothing is sent.
 6. In Resend > Broadcasts: open the draft, **send yourself a test**, check it in Gmail (light and dark), then press **Send**.
