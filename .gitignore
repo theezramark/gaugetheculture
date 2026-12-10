@@ -16,3 +16,6 @@ Thumbs.db
 npm-debug.log*
 !.dev.vars.example
 .og-*.html
+
+# GTC Studio offline drafts (personal, never committed)
+studio/drafts/

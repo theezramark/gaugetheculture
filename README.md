@@ -39,6 +39,20 @@ Open **GTC Studio** (https://claude.ai/artifact/9UBf33U5Lh8K6NkQ8LFeKJ). Write t
 draw the stamp on the Stamp tab, then press **Mark as ready** on the Publish tab and tell Claude:
 "Publish issue N from the Studio." Claude opens a pull request; you merge it.
 
+## GTC Studio offline (no internet needed)
+
+From the repo folder in your Ubuntu (WSL) terminal:
+
+```bash
+npm run studio
+```
+
+It prints a link like `http://127.0.0.1:4322/?t=...`. Open it in your browser. Drafts are saved in
+`studio/drafts/` (never committed). On the Publish tab, **Save issue files** writes the issue into the
+repo, and **Run these commands** commits it on a new branch and pushes it. Without internet the
+commit still happens; press the button again when you are online to push. Drawing with Claude needs
+the online Studio; draw there, download the art, and upload it in the offline Studio.
+
 ## Write a new issue (by hand)
 
 1. Copy `src/content/issues/_template.md` and rename it, e.g. `1-your-title.md`.
