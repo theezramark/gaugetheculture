@@ -7,7 +7,7 @@ CREATE TABLE IF NOT EXISTS consents (
   confirmed_at          TEXT NOT NULL,  -- when the Confirm button was pressed (ISO 8601, UTC)
   form_text_version     TEXT NOT NULL,  -- which signup-form wording the person saw
   confirm_email_version TEXT NOT NULL,  -- which confirm-email wording the person received
-  unsubscribed_at       TEXT            -- filled in later, when we sync unsubscribes
+  unsubscribed_at       TEXT            -- set by the Resend webhook (worker/index.ts) when the person unsubscribes
 );
 
 CREATE INDEX IF NOT EXISTS idx_consents_email ON consents (email);
