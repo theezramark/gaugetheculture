@@ -4,7 +4,7 @@
 //
 // Usage (from the repo folder):
 //   npm run build
-//   npm run broadcast -- 16-the-horse-in-the-mirror
+//   npm run broadcast -- 1-your-title
 //
 // The Resend API key is typed in hidden (not shown, not saved, not in shell history).
 import { readFile } from 'node:fs/promises';
@@ -15,7 +15,7 @@ const REPLY_TO = 'hello@gaugetheculture.com';
 
 const slug = process.argv[2];
 if (!slug || !/^[a-z0-9-]+$/.test(slug)) {
-  console.error('Give the issue file name without .md, e.g.: npm run broadcast -- 16-the-horse-in-the-mirror');
+  console.error('Give the issue file name without .md, e.g.: npm run broadcast -- 1-your-title');
   process.exit(1);
 }
 

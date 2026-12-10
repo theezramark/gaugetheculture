@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 328 428" data-number-color="#150e2e">
+  <!-- Sample: a globe on a stand. -->
+  <rect width="328" height="428" fill="#ff8a3d"/>
+  <path d="M110 372 H218 L206 394 H122 Z" fill="#150e2e"/>
+  <path d="M164 330 V372" stroke="#150e2e" stroke-width="10"/>
+  <path d="M74 120 A112 112 0 0 0 254 300" fill="none" stroke="#150e2e" stroke-width="8" stroke-linecap="round"/>
+  <circle cx="164" cy="220" r="104" fill="#0b5ee6"/>
+  <g fill="#7bc496">
+    <path d="M110 150 C130 136 158 140 170 156 C180 170 168 186 150 190 C136 194 130 210 118 214 C100 220 86 204 88 186 C90 170 98 158 110 150 Z"/>
+    <path d="M190 210 C210 200 236 208 244 228 C252 250 236 276 214 284 C198 290 192 272 196 256 C200 242 182 232 190 210 Z"/>
+    <path d="M120 260 C134 256 146 266 144 280 C142 292 128 298 118 290 C110 282 110 266 120 260 Z"/>
+  </g>
+  <g fill="none" stroke="#150e2e" stroke-width="3" opacity=".35"><ellipse cx="164" cy="220" rx="104" ry="36"/><ellipse cx="164" cy="220" rx="40" ry="104"/></g>
+  <circle cx="164" cy="220" r="104" fill="none" stroke="#150e2e" stroke-width="4"/>
+</svg>

@@ -14,12 +14,18 @@ const byTopic = TOPICS.map((t) => ({ topic: t, list: issues.filter((i) => i.data
   <section class="wrap page-head">
     <p class="label">Archive</p>
     <h1 class="hed h1">Every issue, newest first</h1>
-    <p class="lead">{issues.length} {issues.length === 1 ? 'essay' : 'essays'} so far. Each one is the full web version of the email.</p>
+    {issues.length === 0 ? (
+      <p class="lead">The first issue is on its way. Every essay will be listed here, in full and free.</p>
+    ) : (
+      <p class="lead">{issues.length} {issues.length === 1 ? 'essay' : 'essays'} so far. Each one is the full web version of the email.</p>
+    )}
+    {issues.length > 0 && (
     <ul class="topic-filter" aria-label="Jump to a topic">
       {byTopic.map(({ topic, list }) => (
         <li><a href={`#${slug(topic)}`} class={list.length === 0 ? 'is-empty' : undefined}>{topic} · {list.length}</a></li>
       ))}
     </ul>
+    )}
   </section>
 
   {years.map((year) => {
@@ -49,6 +55,7 @@ const byTopic = TOPICS.map((t) => ({ topic: t, list: issues.filter((i) => i.data
     );
   })}
 
+  {issues.length > 0 && (
   <section class="wrap by-topic" aria-labelledby="topics-title">
     <h2 id="topics-title" class="hed h2">Issues by topic</h2>
     <div class="grid by-topic__grid">
@@ -64,4 +71,5 @@ const byTopic = TOPICS.map((t) => ({ topic: t, list: issues.filter((i) => i.data
       ))}
     </div>
   </section>
+  )}
 </Base>

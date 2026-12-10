@@ -345,12 +345,8 @@ a.card:hover .issue-card__go svg { transform: translateX(3px); transition-durati
 .shelf__more { margin-top: var(--s-6); }
 
 /* ---------- stamp cover ---------- */
-.stamp { position: relative; container-type: inline-size; aspect-ratio: 4 / 5; }
+.stamp { position: relative; aspect-ratio: 4 / 5; }
 .stamp img { width: 100%; height: 100%; }
-.stamp__num {
-  position: absolute; left: 18.6%; bottom: 12.9%;
-  font-family: var(--blackletter); font-weight: 700; font-size: 18cqw; line-height: 1;
-}
 .cover { display: flex; align-items: center; justify-content: center; width: 100%; background: var(--surf2); border-radius: var(--r); }
 
 /* ---------- closing: the signup and the footer, one block ---------- */
@@ -553,3 +549,8 @@ a.card:hover .issue-card__go svg { transform: translateX(3px); transition-durati
 .by-topic__item li a { font-size: 18px; }
 @media (max-width: 1023px) { .by-topic__item { grid-column: span 6; } }
 @media (max-width: 639px) { .by-topic__item { grid-column: 1 / -1; } }
+
+/* empty states (before the first issue) */
+.soon-card .card__media { background: var(--surf2); display: flex; align-items: center; justify-content: center; aspect-ratio: 5 / 4; }
+.soon-card .card__media img { width: 34%; transform: rotate(-4deg); }
+@media (max-width: 639px) { .soon-card .card__media { display: none; } }

@@ -21,7 +21,8 @@ src/
   components/            Nav, Footer, Wordmark (logo), Stamp (cover), Subscribe
   pages/                 index (home), archive, about, 404, issues/[slug] (one per issue)
   styles/global.css      colors, fonts, spacing. Dark is the default theme
-public/                  files served as they are: logo, covers, theme.js, _headers
+public/                  files served as they are: logo, stamps, share pictures, theme.js, _headers
+stamps/art/              the artwork for each issue stamp (see stamps/README.md)
 ```
 
 ## Run it on your computer
@@ -34,16 +35,16 @@ npm run dev                       # open http://localhost:4321
 
 ## Write a new issue
 
-1. Copy `src/content/issues/16-the-horse-in-the-mirror.md` and rename it, e.g. `17-your-title.md`.
+1. Copy `src/content/issues/_template.md` and rename it, e.g. `1-your-title.md`.
 2. Change the front matter (the block between the `---` lines) and write the essay below it.
-3. Add the stamp cover as `public/covers/17.svg`.
-4. Set `draft: true` while you're still writing. Drafts are never published.
+3. Make the stamp: see `stamps/README.md` (`npm run stamp -- 1`).
+4. Keep `draft: true` while you're still writing. Drafts are never published. Remove it to publish.
 
 ## Send an issue by email
 
 1. Merge the issue to `main` (it goes live on the site).
 2. On your computer: `git pull`, then `npm run build`.
-3. Run `npm run broadcast -- 16-the-horse-in-the-mirror` (the issue's file name without `.md`).
+3. Run `npm run broadcast -- 1-your-title` (the issue's file name without `.md`).
 4. Type `yes`, then paste a Resend **Full access** key when asked. Input is hidden and not saved.
 5. The script creates a **draft**. Nothing is sent.
 6. In Resend > Broadcasts: open the draft, **send yourself a test**, check it in Gmail (light and dark), then press **Send**.

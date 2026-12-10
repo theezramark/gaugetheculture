@@ -5,16 +5,18 @@ import Nav from '../components/Nav.astro';
 import Footer from '../components/Footer.astro';
 import { Font } from 'astro:assets';
 
-interface Props { title?: string; description?: string; active?: string; signup?: boolean; published?: Date }
+interface Props { title?: string; description?: string; active?: string; signup?: boolean; published?: Date; image?: string; imageAlt?: string }
 const {
   title,
   description = 'One long opinion essay on culture every other Sunday: television, film, books, music and the world. Free by email.',
   active = '',
   signup = true,
   published,
+  image = '/og-default.png',
+  imageAlt = 'Gauge the Culture: the culture newsletter for close readers',
 } = Astro.props;
 // Social preview picture (1200 x 630 PNG in public/). Shown when someone shares a link.
-const ogImage = new URL('/og-default.png', Astro.site);
+const ogImage = new URL(image, Astro.site);
 const fullTitle = title ? `${title} | Gauge the Culture` : 'Gauge the Culture: a culture newsletter for close readers';
 const canonical = new URL(Astro.url.pathname, Astro.site);
 ---
@@ -36,7 +38,7 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     <meta property="og:image" content={ogImage} />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Gauge the Culture: the culture newsletter for close readers" />
+    <meta property="og:image:alt" content={imageAlt} />
     {published && <meta property="article:published_time" content={published.toISOString()} />}
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="alternate" type="application/rss+xml" title="Gauge the Culture" href="/rss.xml" />

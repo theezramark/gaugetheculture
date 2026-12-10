@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 328 428" data-number-color="#150e2e">
+  <!-- Sample: an open book with a bookmark. -->
+  <rect width="328" height="428" fill="#7bc496"/>
+  <circle cx="70" cy="110" r="44" fill="#ffe363"/>
+  <!-- cover -->
+  <path d="M24 300 L164 334 L304 300 L304 318 L164 352 L24 318 Z" fill="#0a2490"/>
+  <!-- pages -->
+  <path d="M34 160 C80 148 130 156 164 186 L164 334 C130 306 80 298 34 306 Z" fill="#f5fbd9"/>
+  <path d="M294 160 C248 148 198 156 164 186 L164 334 C198 306 248 298 294 306 Z" fill="#f5fbd9"/>
+  <path d="M164 186 L164 334" stroke="#150e2e" stroke-width="4"/>
+  <g fill="none" stroke="#150e2e" stroke-width="3" stroke-linecap="round" opacity=".55">
+    <path d="M56 196 C88 190 118 196 144 212"/><path d="M56 220 C88 214 118 220 144 236"/>
+    <path d="M56 244 C88 238 118 244 144 260"/><path d="M56 268 C88 262 118 268 144 284"/>
+    <path d="M184 212 C210 196 240 190 272 196"/><path d="M184 236 C210 220 240 214 272 220"/>
+    <path d="M184 260 C210 244 240 238 260 240"/>
+  </g>
+  <!-- bookmark -->
+  <path d="M232 168 L232 360 L246 344 L260 360 L260 162 Z" fill="#ff8a3d"/>
+</svg>
