@@ -10,7 +10,7 @@
 - Never load third-party resources in the browser (fonts, scripts, images) unless the privacy page covers them
   and `public/_headers` CSP allows them on purpose.
 - Never log email addresses or other personal data in `worker/index.ts`.
-- Never invent the Impressum name or address. Leave placeholders until the owner provides them.
+- There is no Impressum page (owner decision, Dec 2026). Never invent a name or address for one.
 
 ## Security
 - Secrets live only in Cloudflare runtime Variables and Secrets. Never in code, `wrangler.jsonc`, or chat.
