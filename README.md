@@ -81,7 +81,7 @@ Cloudflare builds and deploys every push to `main`:
 ## Privacy rules
 
 - Read `CLAUDE.md`: any new service that touches personal data means updating `src/pages/privacy.astro`.
-- The Impressum (`src/pages/impressum.astro`) keeps placeholders until the address is decided.
+- No Impressum page: the owner decided (Dec 2026) to launch without one. See the legal checklist.
 - Cloudflare request logs are off (`invocation_logs: false`); only our own logs, which never contain emails, are kept.
 
 ## Security rules
