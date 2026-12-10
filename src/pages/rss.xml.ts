@@ -31,7 +31,7 @@ export const GET: APIRoute = async () => {
     <title>Gauge the Culture</title>
     <link>${SITE}/</link>
     <atom:link href="${SITE}/rss.xml" rel="self" type="application/rss+xml" />
-    <description>One long opinion essay on culture, every other Sunday.</description>
+    <description>A discussion on what we create and how it affects us.</description>
     <language>en</language>
     <lastBuildDate>${latest.toUTCString()}</lastBuildDate>
 ${items}

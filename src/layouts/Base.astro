@@ -8,16 +8,16 @@ import { Font } from 'astro:assets';
 interface Props { title?: string; description?: string; active?: string; signup?: boolean; published?: Date; image?: string; imageAlt?: string }
 const {
   title,
-  description = 'One long opinion essay on culture every other Sunday: television, film, books, music and the world. Free by email.',
+  description = 'A discussion on what we create and how it affects us. Essays on television, film, books, music, politics and the world.',
   active = '',
   signup = true,
   published,
   image = '/og-default.png',
-  imageAlt = 'Gauge the Culture: the culture newsletter for close readers',
+  imageAlt = 'Gauge the Culture: a discussion on what we create and how it affects us',
 } = Astro.props;
 // Social preview picture (1200 x 630 PNG in public/). Shown when someone shares a link.
 const ogImage = new URL(image, Astro.site);
-const fullTitle = title ? `${title} | Gauge the Culture` : 'Gauge the Culture: a culture newsletter for close readers';
+const fullTitle = title ? `${title} | Gauge the Culture` : 'Gauge the Culture: a discussion on what we create and how it affects us';
 const canonical = new URL(Astro.url.pathname, Astro.site);
 ---
 <!doctype html>

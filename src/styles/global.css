@@ -14,7 +14,6 @@
   --tx: #f5fbd9;          /* ink */
   --tx2: rgba(245, 251, 217, 0.84);
   --tx3: rgba(245, 251, 217, 0.68); /* muted: labels, dates, meta (4.5:1+) */
-  --tx4: rgba(245, 251, 217, 0.46); /* statement words before they light up (large text, 3:1+) */
   --line: rgba(245, 251, 217, 0.13);
   --line2: rgba(245, 251, 217, 0.28);
   --acc: #ff8a3d;         /* the one accent: primary button, focus, small marks */
@@ -34,7 +33,6 @@
   --tx: #150e2e;
   --tx2: rgba(21, 14, 46, 0.82);
   --tx3: rgba(21, 14, 46, 0.66);
-  --tx4: rgba(21, 14, 46, 0.42);
   --line: rgba(21, 14, 46, 0.13);
   --line2: rgba(21, 14, 46, 0.28);
   --acc: #b04408;
@@ -282,7 +280,7 @@ html.m-enter [data-enter] [data-enter-media] { animation: settle 900ms var(--eas
 .hero { min-height: 100svh; padding-top: var(--s-9); padding-bottom: var(--s-8); display: flex; margin-top: calc(-1 * var(--nav)); padding-top: calc(var(--nav) + var(--s-9)); }
 .hero > .wrap { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--s-5); align-items: start; }
 .hero__text { grid-column: 1 / span 7; }
-.hero__h1 { font-size: clamp(44px, 4.4vw + 22px, 96px); }
+.hero__h1 { font-size: clamp(40px, 3.2vw + 22px, 76px); max-width: 13em; }
 .hero__lead { margin-top: var(--s-5); }
 .hero .btn-row { margin-top: var(--s-6); }
 .hero__fact { margin-top: var(--s-5); }
@@ -310,14 +308,6 @@ a.card:hover .issue-card__go svg { transform: translateX(3px); transition-durati
 .excerpt__quote p { font-family: var(--serif); font-size: clamp(26px, 1vw + 18px, 34px); line-height: 1.15; letter-spacing: -0.01em; }
 .excerpt__quote footer { margin-top: var(--s-4); }
 
-/* ---------- home: statement (the one scroll moment) ---------- */
-.statement { font-family: var(--serif); font-size: clamp(32px, 2.6vw + 18px, 60px); line-height: 1.1; letter-spacing: -0.02em; max-width: 19em; margin-top: var(--s-7); }
-.statement .sw { color: var(--tx4); transition: color 200ms linear; }
-.statement .sw.is-lit { color: var(--tx); }
-.facts { list-style: none; margin: auto 0 0; padding: var(--s-7) 0 0; }
-.facts li { grid-column: span 4; border-top: 1px solid var(--line2); padding-top: var(--s-4); }
-.facts strong { display: block; font-family: var(--serif); font-weight: 400; font-size: var(--t-h3); line-height: 1.1; }
-.facts span { display: block; margin-top: var(--s-2); font-size: 16px; color: var(--tx2); }
 
 /* ---------- home: issues and topics ---------- */
 .shelf { align-items: start; }
@@ -509,7 +499,6 @@ a.card:hover .issue-card__go svg { transform: translateX(3px); transition-durati
   .dir__brand { grid-column: 1 / -1; margin-bottom: var(--s-6); }
   .dir__col, .dir__col:first-of-type { grid-column: span 4; }
   .keep__list li { grid-column: 1 / -1; margin-top: var(--s-3); }
-  .facts li { grid-column: 1 / -1; margin-top: var(--s-4); }
 }
 @media (max-width: 639px) {
   .hero { padding-top: calc(var(--nav) + var(--s-7)); }
@@ -533,7 +522,6 @@ a.card:hover .issue-card__go svg { transform: translateX(3px); transition-durati
 /* ---------- reduced motion: everything rests, nothing hidden ---------- */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition-property: color, background-color, border-color, opacity !important; }
-  .statement .sw { color: var(--tx); }
   html.m-enter:not(.m-enter-done) [data-enter] h1 { opacity: 1; }
 }
 
