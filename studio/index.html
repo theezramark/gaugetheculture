@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GTC Studio</title>
+<meta name="claude:search" content="A private writing and design studio for a culture newsletter. Write an issue in a page that looks like the published essay, draw its postage-stamp cover in flat brand colours, preview the share picture, then save the files into a local git repo or mark it ready to publish. Installable as a desktop app. Like a small content management system or editor's desk.">
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access"]}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Libre+Franklin:wght@400;500;700&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap" rel="stylesheet">
+<style>
+/* VOICE work tool for one writer: calm, exact, the newsletter's own look
+   IDEA an editor's desk: the manuscript page on the left of the desk, the stamp being drawn on the right
+   PICTURE the essay itself, set as it will be published; on the Stamp tab, the stamp large
+   COLOUR brand navy ground, cream ink, orange for the one action, lavender links
+   TYPE Instrument Serif titles, Newsreader reading text, Libre Franklin controls
+   LAYOUT rail of issues + work area on a laptop; on a phone: issue picker, tabs, then the work */
+:root{color-scheme:light dark;--bg:light-dark(#f8fbe9,#150e2e);--bg2:light-dark(#eef2dc,#1b1340);--surf:light-dark(#ffffff,#1f1747);--ink:light-dark(#150e2e,#f5fbd9);--ink2:light-dark(rgba(21,14,46,.78),rgba(245,251,217,.8));--mut:light-dark(rgba(21,14,46,.62),rgba(245,251,217,.62));--line:light-dark(rgba(21,14,46,.14),rgba(245,251,217,.14));--line2:light-dark(rgba(21,14,46,.3),rgba(245,251,217,.3));--acc:light-dark(#b04408,#ff8a3d);--on:light-dark(#f8fbe9,#150e2e);--link:light-dark(#0b5ee6,#c4b2f0);--serif:'Instrument Serif',Georgia,serif;--read:'Newsreader',Georgia,serif;--sans:'Libre Franklin',Arial,sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--sans);overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border-radius:4px;border:1px solid var(--acc);background:var(--acc);color:var(--on);font-weight:500;cursor:pointer;white-space:nowrap}
+.btn.sec{background:transparent;color:var(--ink);border-color:var(--line2)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn:not(:disabled):hover{filter:brightness(1.06)}
+[hidden]{display:none!important}
+.mut{color:var(--mut)}
+.small{font-size:14px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:20px;flex-wrap:wrap;padding:10px max(3vw,16px);background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.brand{font-family:var(--serif);font-size:28px;line-height:1;letter-spacing:-.01em}
+.brand b{font-weight:400;color:var(--acc)}
+.tabs{display:flex;gap:4px}
+.tabs a{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:4px;color:var(--ink2);text-decoration:none;font-weight:500}
+.tabs a[aria-current=page]{background:var(--surf);color:var(--ink);box-shadow:inset 0 -2px 0 var(--acc)}
+.status{margin-left:auto;font-size:14px;color:var(--mut)}
+.app{display:grid;grid-template-columns:260px minmax(0,1fr);min-height:calc(100% - 65px)}
+.rail{border-right:1px solid var(--line);padding:20px 16px;background:var(--bg2)}
+.rail h2{font:500 13px var(--sans);color:var(--mut);margin:0 0 10px}
+.list{list-style:none;margin:0 0 16px;padding:0}
+.list button{display:block;width:100%;text-align:left;padding:10px 12px;border:0;border-radius:4px;background:none;cursor:pointer;min-height:44px}
+.list button[aria-current=true]{background:var(--surf);box-shadow:inset 3px 0 0 var(--acc)}
+.list .t{display:block;font-family:var(--serif);font-size:20px;line-height:1.15}
+.list .m{display:block;font-size:13px;color:var(--mut)}
+.picker{display:none}
+.rail .btn{width:100%}
+main{padding:24px max(3vw,16px) 64px}
+.view[hidden]{display:none}
+@media(max-width:900px){.app{grid-template-columns:minmax(0,1fr)}.rail{display:none}.picker{display:flex;gap:8px;margin-bottom:16px}.picker select{flex:1;min-height:44px;border:1px solid var(--line2);border-radius:4px;background:var(--surf);padding:0 10px;font-size:16px}}
+</style>
+<header class="top">
+  <div class="brand">GTC <b>Studio</b></div>
+  <nav class="tabs" aria-label="Studio">
+    <a href="#write" data-tab="write">Write</a>
+    <a href="#stamp" data-tab="stamp">Stamp</a>
+    <a href="#publish" data-tab="publish">Publish</a>
+  </nav>
+  <span class="status" id="status" role="status">Loading your issues…</span>
+  <button class="btn sec" type="button" id="install" hidden>Install as app</button>
+</header>
+<div class="app">
+  <aside class="rail" aria-label="Issues">
+    <h2>Your issues</h2>
+    <ul class="list" id="list"></ul>
+    <button class="btn sec" type="button" data-new>New issue</button>
+  </aside>
+  <main>
+    <div class="picker"><select id="pick" aria-label="Choose an issue"></select><button class="btn sec" type="button" data-new>New</button></div>
+
+<style>
+.meta{display:grid;grid-template-columns:90px minmax(0,1fr) 170px 120px;gap:12px;max-width:760px}
+.f label{display:block;font-size:13px;font-weight:500;color:var(--mut);margin-bottom:4px}
+.f input,.f select,.f textarea{width:100%;min-height:44px;border:1px solid var(--line2);border-radius:4px;background:var(--surf);padding:8px 10px;font-size:16px}
+.f output{display:flex;align-items:center;min-height:44px;font-size:16px}
+.ttl{display:block;width:100%;max-width:760px;margin-top:24px;border:0;background:none;font:400 clamp(36px,4.6vw,60px)/1.04 var(--serif);letter-spacing:-.02em;padding:0}
+.dek{display:block;width:100%;max-width:760px;margin-top:10px;border:0;background:none;font:400 21px/1.45 var(--read);color:var(--ink2);padding:0;resize:none}
+.ttl::placeholder,.dek::placeholder{color:var(--mut)}
+.ttl:focus,.dek:focus{outline:none;box-shadow:0 2px 0 var(--acc)}
+.bar{position:sticky;top:65px;z-index:4;display:flex;flex-wrap:wrap;gap:4px;align-items:center;max-width:760px;margin-top:24px;padding:6px;border:1px solid var(--line);border-radius:6px;background:var(--surf)}
+.bar button{min-width:44px;min-height:40px;padding:0 10px;border:0;border-radius:4px;background:none;cursor:pointer;font-weight:500}
+.bar button:hover,.bar button.on{background:var(--bg2)}
+.bar .sep{width:1px;height:24px;background:var(--line);margin:0 4px}
+.bar .count{margin-left:auto;font-size:13px;color:var(--mut);padding-right:6px}
+.linkrow{display:none;gap:8px;max-width:760px;margin-top:8px}
+.linkrow.on{display:flex}
+.linkrow input{flex:1;min-height:44px;border:1px solid var(--line2);border-radius:4px;background:var(--surf);padding:0 10px;font-size:16px}
+.ed{max-width:680px;min-height:50vh;margin-top:28px;font:20px/1.68 var(--read);outline:none}
+.ed:empty::before{content:attr(data-ph);color:var(--mut)}
+.ed p{margin:0 0 20px}
+.ed>p:first-child::first-letter{float:left;font:400 84px/.8 var(--serif);color:var(--acc);padding:8px 10px 0 0}
+.ed h2{font:400 36px/1.1 var(--serif);letter-spacing:-.015em;margin:44px 0 12px}
+.ed blockquote{margin:32px 0;padding:2px 0 2px 22px;border-left:3px solid var(--acc);font:400 30px/1.18 var(--serif)}
+.ed blockquote p{margin:0}
+.ed ul,.ed ol{margin:0 0 20px;padding-left:24px}
+.ed a{color:var(--link)}
+.hint{max-width:680px;margin-top:8px}
+@media(max-width:600px){.meta{grid-template-columns:80px minmax(0,1fr)}.ed{font-size:19px}}
+</style>
+<section class="view" id="v-write" aria-label="Write">
+  <div class="meta">
+    <div class="f"><label for="num">Issue no.</label><input id="num" type="number" min="1" inputmode="numeric"></div>
+    <div class="f"><label for="topic">Topic</label><select id="topic"></select></div>
+    <div class="f"><label for="date">Sunday it goes out</label><input id="date" type="date"></div>
+    <div class="f"><label>Reading time</label><output id="mins">1 min</output></div>
+  </div>
+  <input class="ttl" id="title" placeholder="Title of the essay" aria-label="Title">
+  <textarea class="dek" id="dek" rows="2" placeholder="One sentence that says what the essay argues" aria-label="Summary line (dek)"></textarea>
+  <div class="bar" role="toolbar" aria-label="Formatting">
+    <button type="button" data-cmd="p" title="Normal text">Text</button>
+    <button type="button" data-cmd="h2" title="Section heading">Heading</button>
+    <button type="button" data-cmd="blockquote" title="Pull quote">Quote</button>
+    <span class="sep"></span>
+    <button type="button" data-cmd="bold" title="Bold (Ctrl+B)"><b>B</b></button>
+    <button type="button" data-cmd="italic" title="Italic (Ctrl+I)"><i>I</i></button>
+    <button type="button" data-cmd="link" title="Link">Link</button>
+    <button type="button" data-cmd="list" title="Bullet list">List</button>
+    <span class="count" id="count">0 words</span>
+  </div>
+  <div class="linkrow" id="linkrow"><input id="linkurl" type="url" placeholder="https://…" aria-label="Link address"><button class="btn" type="button" id="linkok">Add link</button><button class="btn sec" type="button" id="linkno">Cancel</button></div>
+  <div class="ed" id="ed" contenteditable="true" spellcheck="true" data-ph="Start writing. Paste from Google Docs or Word works too: headings, quotes, bold, italics and links are kept, everything else is cleaned away." aria-label="Essay text" aria-multiline="true" role="textbox"></div>
+  <p class="hint small mut">This is how the essay looks on the site: the first letter becomes the orange drop cap, Quote makes a pull quote.</p>
+</section>
+
+<style>
+.stampgrid{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:32px;align-items:start}
+.panel{border:1px solid var(--line);border-radius:6px;background:var(--surf);padding:18px;margin-bottom:16px}
+.panel h3{font:500 15px var(--sans);margin:0 0 10px}
+.panel textarea{width:100%;min-height:88px;border:1px solid var(--line2);border-radius:4px;background:var(--bg);padding:10px;font-size:16px;resize:vertical}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center}
+.sw{width:44px;height:44px;border-radius:4px;border:2px solid transparent;cursor:pointer;box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}
+.sw[aria-pressed=true]{border-color:var(--ink)}
+.samples{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.samples button{padding:6px;border:1px solid var(--line);border-radius:4px;background:var(--bg);cursor:pointer;min-height:44px}
+.samples img{width:100%;display:block}
+.stage{display:flex;flex-direction:column;gap:20px}
+.desk{display:flex;align-items:center;justify-content:center;background:var(--bg2);border-radius:6px;padding:clamp(20px,4vw,48px);min-height:420px}
+.desk img{width:min(320px,70%);transform:rotate(-3deg);filter:drop-shadow(0 10px 18px rgba(0,0,0,.25))}
+.share canvas{width:100%;height:auto;border-radius:6px;display:block;border:1px solid var(--line)}
+.err{color:light-dark(#b0102a,#ff9aa8);font-size:14px;margin-top:8px}
+@media(max-width:900px){.stampgrid{grid-template-columns:minmax(0,1fr)}.stage{order:-1}}
+</style>
+<section class="view" id="v-stamp" aria-label="Stamp" hidden>
+  <div class="stampgrid">
+    <div>
+      <div class="panel">
+        <h3>Draw the art with Claude</h3>
+        <textarea id="subject" placeholder="What should the stamp show? For example: a horse looking into a hand mirror"></textarea>
+        <div class="row"><button class="btn" type="button" id="draw">Draw it</button><button class="btn sec" type="button" id="redraw" hidden>Try another</button></div>
+        <p class="small mut" id="drawnote" style="margin:8px 0 0">Claude draws original flat art in the brand colours only.</p>
+        <p class="err" id="drawerr" hidden></p>
+      </div>
+      <div class="panel">
+        <h3>Or start from a sample</h3>
+        <div class="samples" id="samples"></div>
+      </div>
+      <div class="panel">
+        <h3>Background</h3>
+        <div class="row" id="swatches" style="margin-top:0"></div>
+        <h3 style="margin-top:16px">Number colour</h3>
+        <div class="row" id="numsw" style="margin-top:0"></div>
+      </div>
+      <div class="panel">
+        <h3>Use your own drawing</h3>
+        <p class="small mut" style="margin:0 0 8px">An SVG file, 328 × 428. Colours are matched to the brand.</p>
+        <input type="file" id="upload" accept=".svg,image/svg+xml">
+      </div>
+    </div>
+    <div class="stage">
+      <div class="desk"><img id="stampimg" alt="The stamp for this issue"></div>
+      <div class="share"><h3 style="font:500 15px var(--sans);margin:0 0 8px">Share picture (what people see when they post the link)</h3><canvas id="sharecv" width="1200" height="630"></canvas></div>
+    </div>
+  </div>
+</section>
+
+<style>
+.checks{list-style:none;padding:0;margin:0 0 20px;max-width:640px}
+.checks li{display:flex;gap:12px;align-items:baseline;padding:12px 0;border-bottom:1px solid var(--line)}
+.checks .ok{color:light-dark(#2b7a4b,#7bc496);font-weight:700}
+.checks .no{color:var(--acc);font-weight:700}
+.pubgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px;align-items:start}
+.say{font:400 26px/1.25 var(--serif);background:var(--surf);border:1px solid var(--line);border-left:3px solid var(--acc);border-radius:4px;padding:16px 18px;margin:12px 0}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--surf);border:1px solid var(--line);border-radius:4px;padding:14px;font-size:13px;max-height:340px;overflow:auto}
+@media(max-width:900px){.pubgrid{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="view" id="v-publish" aria-label="Publish" hidden>
+  <h2 style="font:400 40px/1.05 var(--serif);margin:0 0 16px" id="pubtitle">Ready to publish?</h2>
+  <div class="pubgrid">
+    <div>
+      <ul class="checks" id="checks"></ul>
+      <div class="row"><button class="btn" type="button" id="ready">Mark as ready</button><button class="btn sec" type="button" id="unready" hidden>Back to draft</button></div>
+      <div id="howto" hidden>
+        <p style="margin:20px 0 0">Then send Claude this message in your project chat:</p>
+        <p class="say" id="sayline"></p>
+        <p class="small mut">Claude reads this draft, builds the stamp and the share picture, and opens a pull request. You check it and merge it on GitHub. Nothing goes live before you merge.</p>
+      </div>
+    </div>
+    <div>
+      <h3 style="font:500 15px var(--sans);margin:0">The issue file</h3>
+      <pre id="mdout"></pre>
+      <div class="row"><button class="btn sec" type="button" id="copymd">Copy text</button><button class="btn sec" type="button" id="dlall" hidden>Download files</button></div>
+      <p class="small mut" id="dlnote"></p>
+      <div class="panel" id="localbox" hidden style="margin-top:24px">
+        <h3>Save into your repo folder</h3>
+        <div class="f"><label for="repo">Repo folder on this computer</label><input id="repo" placeholder="\\wsl.localhost\Ubuntu\home\you\gaugetheculture"></div>
+        <p class="small mut" style="margin:6px 0 0">In WSL, type <code>explorer.exe .</code> inside the repo folder and copy the address from the window that opens.</p>
+        <div class="row"><button class="btn sec" type="button" id="repocheck">Check folder</button><button class="btn" type="button" id="reposave" disabled>Save issue files</button></div>
+        <div id="gitbox" hidden>
+          <p class="small" style="margin:16px 0 6px">Next, these commands put the files on a new branch and push it to GitHub:</p>
+          <pre id="gitcmds"></pre>
+          <div class="row"><button class="btn" type="button" id="gitrun">Run these commands</button></div>
+        </div>
+        <pre id="log" hidden></pre>
+        <p class="small" id="prlink" hidden></p>
+      </div>
+    </div>
+  </div>
+</section>
+  </main>
+</div>
+
+<script>
+{
+const SAMPLES = {"horse": {"bg": "#a68de3", "numberColor": "#f5fbd9", "svg": "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 328 428\" data-number-color=\"#f5fbd9\"> \u003ccircle cx=\"88\" cy=\"96\" r=\"44\" fill=\"#0b5ee6\"/> \u003cpath d=\"M52 428 C60 360 72 300 92 250 C110 205 138 168 166 146 L170 104 L190 136 L206 112 L212 148 C240 160 262 186 280 222 C294 248 308 272 304 292 C300 310 276 316 256 306 C236 296 226 284 210 280 C200 278 192 282 188 292 C180 330 196 380 226 428 Z\" fill=\"#ff8a3d\"/> \u003cpath d=\"M166 146 C142 160 118 196 104 240 C92 278 84 320 70 360 C96 330 108 300 118 268 C112 304 112 340 120 372 C134 330 140 292 146 254 C150 290 160 318 176 340 C168 296 164 250 172 206 C176 184 182 164 190 138 Z\" fill=\"#f5fbd9\"/> \u003cpath d=\"M190 136 C204 150 222 158 238 158 C226 166 214 168 200 166 C210 176 220 184 232 188 C214 192 198 184 188 170 Z\" fill=\"#f5fbd9\"/> \u003cg fill=\"none\" stroke=\"#150e2e\" stroke-width=\"4\" stroke-linecap=\"round\"> \u003cpath d=\"M222 196 C230 202 238 202 246 196\"/> \u003cpath d=\"M262 290 C270 296 280 296 288 290\"/> \u003cpath d=\"M196 220 C204 250 206 268 200 282\" opacity=\".5\"/> \u003c/g> \u003ccircle cx=\"280\" cy=\"268\" r=\"5\" fill=\"#150e2e\"/> \u003c/svg>"}, "book": {"bg": "#7bc496", "numberColor": "#150e2e", "svg": "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 328 428\" data-number-color=\"#150e2e\"> \u003ccircle cx=\"70\" cy=\"110\" r=\"44\" fill=\"#ffe363\"/> \u003cpath d=\"M24 300 L164 334 L304 300 L304 318 L164 352 L24 318 Z\" fill=\"#0a2490\"/> \u003cpath d=\"M34 160 C80 148 130 156 164 186 L164 334 C130 306 80 298 34 306 Z\" fill=\"#f5fbd9\"/> \u003cpath d=\"M294 160 C248 148 198 156 164 186 L164 334 C198 306 248 298 294 306 Z\" fill=\"#f5fbd9\"/> \u003cpath d=\"M164 186 L164 334\" stroke=\"#150e2e\" stroke-width=\"4\"/> \u003cg fill=\"none\" stroke=\"#150e2e\" stroke-width=\"3\" stroke-linecap=\"round\" opacity=\".55\"> \u003cpath d=\"M56 196 C88 190 118 196 144 212\"/>\u003cpath d=\"M56 220 C88 214 118 220 144 236\"/> \u003cpath d=\"M56 244 C88 238 118 244 144 260\"/>\u003cpath d=\"M56 268 C88 262 118 268 144 284\"/> \u003cpath d=\"M184 212 C210 196 240 190 272 196\"/>\u003cpath d=\"M184 236 C210 220 240 214 272 220\"/> \u003cpath d=\"M184 260 C210 244 240 238 260 240\"/> \u003c/g> \u003cpath d=\"M232 168 L232 360 L246 344 L260 360 L260 162 Z\" fill=\"#ff8a3d\"/> \u003c/svg>"}, "record": {"bg": "#0b5ee6", "numberColor": "#f5fbd9", "svg": "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 328 428\" data-number-color=\"#f5fbd9\"> \u003crect x=\"28\" y=\"150\" width=\"196\" height=\"196\" fill=\"#a68de3\"/> \u003cpath d=\"M28 150 H224 V346 H28 Z\" fill=\"none\" stroke=\"#150e2e\" stroke-width=\"4\"/> \u003ccircle cx=\"200\" cy=\"248\" r=\"104\" fill=\"#150e2e\"/> \u003cg fill=\"none\" stroke=\"#f5fbd9\" stroke-opacity=\".18\" stroke-width=\"2\"> \u003ccircle cx=\"200\" cy=\"248\" r=\"92\"/>\u003ccircle cx=\"200\" cy=\"248\" r=\"80\"/>\u003ccircle cx=\"200\" cy=\"248\" r=\"68\"/>\u003ccircle cx=\"200\" cy=\"248\" r=\"56\"/> \u003c/g> \u003ccircle cx=\"200\" cy=\"248\" r=\"38\" fill=\"#ff8a3d\"/> \u003ccircle cx=\"200\" cy=\"248\" r=\"6\" fill=\"#150e2e\"/> \u003cpath d=\"M176 172 C200 164 226 170 244 186\" fill=\"none\" stroke=\"#f5fbd9\" stroke-width=\"6\" stroke-linecap=\"round\" opacity=\".7\"/> \u003crect x=\"28\" y=\"150\" width=\"70\" height=\"196\" fill=\"#a68de3\"/> \u003cpath d=\"M98 150 V346\" stroke=\"#150e2e\" stroke-width=\"4\"/> \u003ccircle cx=\"60\" cy=\"190\" r=\"14\" fill=\"#ffe363\"/> \u003c/svg>"}, "globe": {"bg": "#ff8a3d", "numberColor": "#150e2e", "svg": "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 328 428\" data-number-color=\"#150e2e\"> \u003cpath d=\"M110 372 H218 L206 394 H122 Z\" fill=\"#150e2e\"/> \u003cpath d=\"M164 330 V372\" stroke=\"#150e2e\" stroke-width=\"10\"/> \u003cpath d=\"M74 120 A112 112 0 0 0 254 300\" fill=\"none\" stroke=\"#150e2e\" stroke-width=\"8\" stroke-linecap=\"round\"/> \u003ccircle cx=\"164\" cy=\"220\" r=\"104\" fill=\"#0b5ee6\"/> \u003cg fill=\"#7bc496\"> \u003cpath d=\"M110 150 C130 136 158 140 170 156 C180 170 168 186 150 190 C136 194 130 210 118 214 C100 220 86 204 88 186 C90 170 98 158 110 150 Z\"/> \u003cpath d=\"M190 210 C210 200 236 208 244 228 C252 250 236 276 214 284 C198 290 192 272 196 256 C200 242 182 232 190 210 Z\"/> \u003cpath d=\"M120 260 C134 256 146 266 144 280 C142 292 128 298 118 290 C110 282 110 266 120 260 Z\"/> \u003c/g> \u003cg fill=\"none\" stroke=\"#150e2e\" stroke-width=\"3\" opacity=\".35\">\u003cellipse cx=\"164\" cy=\"220\" rx=\"104\" ry=\"36\"/>\u003cellipse cx=\"164\" cy=\"220\" rx=\"40\" ry=\"104\"/>\u003c/g> \u003ccircle cx=\"164\" cy=\"220\" r=\"104\" fill=\"none\" stroke=\"#150e2e\" stroke-width=\"4\"/> \u003c/svg>"}};
+const TOPICS = ['Television','The World','Film','Music','Politics','Books'];
+const PALETTE = {orange:'#ff8a3d',lavender:'#a68de3',blue:'#0b5ee6',navy:'#0a2490',mint:'#7bc496',yellow:'#ffe363',sage:'#c7e4ae',cream:'#f5fbd9',ink:'#150e2e'};
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const status = (t) => { $('#status').textContent = t; };
+
+// ---------- offline mode: served by `npm run studio` on this computer ----------
+const OFFLINE = location.protocol === 'http:' && /^(127\.0\.0\.1|localhost)$/.test(location.hostname);
+let TOKEN = '';
+if (OFFLINE) {
+  TOKEN = new URLSearchParams(location.search).get('t') || '';
+  try { if (TOKEN) sessionStorage.setItem('gtc-studio-token', TOKEN); else TOKEN = sessionStorage.getItem('gtc-studio-token') || ''; } catch {}
+  if (TOKEN) history.replaceState(null, '', location.pathname + location.hash);
+}
+async function api(path, body, method) {
+  const res = await fetch(path, { method: method || (body ? 'POST' : 'GET'), headers: { 'X-Studio-Token': TOKEN, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `The local server answered ${res.status}.`);
+  return data;
+}
+
+// ---------- state ----------
+let db = null, issues = [], cur = null, saveTimer = null, saving = false, dirty = false, local = false;
+const LS = 'gtc-studio-local';
+
+function localDate(d) { return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
+function nextSunday() { const d = new Date(); d.setDate(d.getDate() + ((7 - d.getDay()) % 7 || 7)); return localDate(d); }
+function blank() {
+  const n = issues.reduce((m, i) => Math.max(m, +i.number || 0), 0) + 1;
+  const s = SAMPLES.horse;
+  return { id: 'i' + Date.now().toString(36), number: n, title: '', dek: '', topic: 'Television', date: nextSunday(), html: '', markdown: '', art: '', bg: PALETTE.lavender, numberColor: PALETTE.cream, status: 'draft', updatedAt: Date.now(), subject: '' };
+}
+
+// ---------- tabs ----------
+function route() {
+  const tab = ['write','stamp','publish'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'write';
+  document.querySelectorAll('[data-tab]').forEach((a) => a.toggleAttribute('aria-current', false) || (a.dataset.tab === tab && a.setAttribute('aria-current', 'page')));
+  ['write','stamp','publish'].forEach((t) => { $('#v-' + t).hidden = t !== tab; });
+  if (tab === 'stamp') renderStamp();
+  if (tab === 'publish') renderPublish();
+}
+addEventListener('hashchange', route);
+
+// ---------- list ----------
+function renderList() {
+  const all = cur ? issues.map((i) => (i.id === cur.id ? cur : i)) : issues;
+  const sorted = [...all].sort((a, b) => (b.number - a.number) || (b.updatedAt - a.updatedAt));
+  $('#list').innerHTML = sorted.map((i) => `<li><button type="button" data-id="${esc(i.id)}" aria-current="${cur && i.id === cur.id}"><span class="t">${esc(i.title || 'Untitled')}</span><span class="m">No. ${esc(i.number)} · ${esc(i.status === 'ready' ? 'Ready' : i.status === 'published' ? 'Published' : 'Draft')}</span></button></li>`).join('') || '<li class="small mut">No issues yet.</li>';
+  $('#pick').innerHTML = sorted.map((i) => `<option value="${esc(i.id)}"${cur && i.id === cur.id ? ' selected' : ''}>No. ${esc(i.number)}: ${esc(i.title || 'Untitled')}</option>`).join('');
+}
+$('#list').addEventListener('click', (e) => { const b = e.target.closest('button[data-id]'); if (b) open(b.dataset.id); });
+$('#pick').addEventListener('change', (e) => open(e.target.value));
+document.querySelectorAll('[data-new]').forEach((b) => b.addEventListener('click', () => { flush(); const n = blank(); issues.push(n); cur = n; fill(); renderList(); save(true); location.hash = 'write'; $('#title').focus(); }));
+
+function open(id) { flush(); const i = issues.find((x) => x.id === id); if (!i) return; cur = { ...i }; fill(); renderList(); route(); }
+
+// ---------- editor ----------
+const ed = $('#ed');
+$('#topic').innerHTML = TOPICS.map((t) => `<option>${t}</option>`).join('');
+function fill() {
+  $('#num').value = cur.number; $('#topic').value = cur.topic; $('#date').value = cur.date;
+  $('#title').value = cur.title; $('#dek').value = cur.dek; $('#subject').value = cur.subject || '';
+  ed.innerHTML = clean(cur.html || '');
+  counts();
+}
+function counts() {
+  const words = (ed.innerText.match(/\S+/g) || []).length;
+  $('#count').textContent = `${words.toLocaleString()} ${words === 1 ? 'word' : 'words'}`;
+  $('#mins').textContent = `${Math.max(1, Math.round(words / 230))} min`;
+  return words;
+}
+function changed() { if (!cur) return; dirty = true; status('Unsaved changes'); clearTimeout(saveTimer); saveTimer = setTimeout(() => save(), 1200); }
+['num','topic','date','title','dek','subject'].forEach((k) => $('#' + k).addEventListener('input', () => {
+  if (!cur) return;
+  cur[k === 'num' ? 'number' : k] = k === 'num' ? Math.max(1, parseInt($('#num').value, 10) || 1) : $('#' + k).value;
+  changed(); if (k !== 'subject') renderList();
+}));
+ed.addEventListener('input', () => { counts(); changed(); });
+// Typing always happens inside a paragraph, so the first letter gets the drop cap.
+ed.addEventListener('focus', () => { if (!ed.firstElementChild) { ed.innerHTML = '<p><br></p>'; const r = document.createRange(); r.setStart(ed.firstChild, 0); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); } });
+
+// Only these tags survive (paste, load). Everything else is unwrapped to its text.
+const KEEP = { P:'p', DIV:'p', H1:'h2', H2:'h2', H3:'h2', H4:'h2', BLOCKQUOTE:'blockquote', UL:'ul', OL:'ol', LI:'li', STRONG:'strong', B:'strong', EM:'em', I:'em', A:'a', BR:'br' };
+function clean(html) {
+  const doc = new DOMParser().parseFromString(`<div>${html}</div>`, 'text/html');
+  const walk = (node) => [...node.childNodes].map((c) => {
+    if (c.nodeType === 3) return esc(c.textContent);
+    if (c.nodeType !== 1) return '';
+    const tag = KEEP[c.tagName];
+    // Google Docs marks bold/italic with inline styles on spans.
+    if (!tag && c.tagName === 'SPAN') {
+      let inner = walk(c); const st = c.getAttribute('style') || '';
+      if (/font-weight:\s*(700|bold)/.test(st)) inner = `<strong>${inner}</strong>`;
+      if (/font-style:\s*italic/.test(st)) inner = `<em>${inner}</em>`;
+      return inner;
+    }
+    if (!tag) return walk(c);
+    if (tag === 'br') return '<br>';
+    if (tag === 'a') { const h = c.getAttribute('href') || ''; return /^https:\/\//.test(h) ? `<a href="${esc(h)}">${walk(c)}</a>` : walk(c); }
+    return `<${tag}>${walk(c)}</${tag}>`;
+  }).join('');
+  return walk(doc.body.firstChild).replace(/<p>\s*<\/p>/g, '');
+}
+ed.addEventListener('paste', (e) => {
+  e.preventDefault();
+  const html = e.clipboardData.getData('text/html');
+  const text = e.clipboardData.getData('text/plain');
+  const out = html ? clean(html) : text.split(/\n\s*\n/).map((p) => `<p>${esc(p.trim())}</p>`).join('');
+  document.execCommand('insertHTML', false, out);
+});
+document.execCommand('defaultParagraphSeparator', false, 'p');
+$('.bar').addEventListener('mousedown', (e) => { if (e.target.closest('button')) e.preventDefault(); });
+$('.bar').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-cmd]'); if (!b) return; ed.focus();
+  const c = b.dataset.cmd;
+  if (c === 'bold' || c === 'italic') document.execCommand(c);
+  else if (c === 'list') document.execCommand('insertUnorderedList');
+  else if (c === 'link') { savedRange = getSelection().rangeCount ? getSelection().getRangeAt(0).cloneRange() : null; $('#linkrow').classList.add('on'); $('#linkurl').focus(); return; }
+  else document.execCommand('formatBlock', false, c);
+  counts(); changed();
+});
+let savedRange = null;
+$('#linkok').addEventListener('click', () => {
+  const url = $('#linkurl').value.trim();
+  if (!/^https:\/\/\S+$/.test(url)) { $('#linkurl').setCustomValidity('Use a full address starting with https://'); $('#linkurl').reportValidity(); return; }
+  ed.focus(); if (savedRange) { const s = getSelection(); s.removeAllRanges(); s.addRange(savedRange); }
+  document.execCommand('createLink', false, url);
+  $('#linkrow').classList.remove('on'); $('#linkurl').value = ''; changed();
+});
+$('#linkurl').addEventListener('input', () => $('#linkurl').setCustomValidity(''));
+$('#linkno').addEventListener('click', () => { $('#linkrow').classList.remove('on'); ed.focus(); });
+
+// ---------- HTML -> Markdown ----------
+function inline(node) {
+  return [...node.childNodes].map((c) => {
+    if (c.nodeType === 3) return c.textContent.replace(/([*_`\\[\]])/g, '\\$1');
+    if (c.nodeType !== 1) return '';
+    const t = inline(c);
+    if (c.tagName === 'STRONG' || c.tagName === 'B') return t.trim() ? `**${t}**` : t;
+    if (c.tagName === 'EM' || c.tagName === 'I') return t.trim() ? `*${t}*` : t;
+    if (c.tagName === 'A') return `[${t}](${c.getAttribute('href')})`;
+    if (c.tagName === 'BR') return ' ';
+    return t;
+  }).join('').replace(/\s+/g, ' ').trim();
+}
+function toMarkdown(html) {
+  const box = document.createElement('div'); box.innerHTML = clean(html);
+  const out = [];
+  for (const n of box.childNodes) {
+    if (n.nodeType === 3) { if (n.textContent.trim()) out.push(n.textContent.trim()); continue; }
+    if (n.tagName === 'H2') out.push('## ' + inline(n));
+    else if (n.tagName === 'BLOCKQUOTE') out.push('> ' + inline(n));
+    else if (n.tagName === 'UL' || n.tagName === 'OL') out.push([...n.children].map((li, k) => (n.tagName === 'OL' ? `${k + 1}. ` : '- ') + inline(li)).join('\n'));
+    else { const t = inline(n); if (t) out.push(t.replace(/^([#>-]|\d+\.)/, '\\$1')); }
+  }
+  return out.join('\n\n');
+}
+const slugify = (s) => (s || 'untitled').toLowerCase().normalize('NFKD').replace(/[^\w\s-]/g, '').trim().replace(/[\s_]+/g, '-').replace(/-+/g, '-').slice(0, 60) || 'untitled';
+const yq = (s) => JSON.stringify(String(s ?? ''));
+function issueFile(i) {
+  const words = (toMarkdown(i.html).match(/\S+/g) || []).length;
+  return `---\nnumber: ${i.number}\ntitle: ${yq(i.title)}\ndek: ${yq(i.dek)}\ntopic: ${i.topic}\ndate: ${i.date}\nreadMinutes: ${Math.max(1, Math.round(words / 230))}\ncover: /stamps/${i.number}.svg\n---\n\n${toMarkdown(i.html)}\n`;
+}
+
+// ---------- saving ----------
+function flush() { if (cur && dirty) { clearTimeout(saveTimer); save(); } }
+async function save(now) {
+  if (!cur) return;
+  if (saving) { clearTimeout(saveTimer); saveTimer = setTimeout(() => save(), 600); return; }
+  cur.html = clean(ed.innerHTML); cur.markdown = toMarkdown(cur.html); cur.updatedAt = Date.now();
+  const copy = { ...cur };
+  const k = issues.findIndex((x) => x.id === copy.id); if (k >= 0) issues[k] = copy; else issues.push(copy);
+  dirty = false;
+  if (OFFLINE) { try { await api('/api/drafts/' + copy.id, copy, 'PUT'); status('Saved on this computer ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })); } catch (err) { dirty = true; status('Not saved: ' + err.message); } return; }
+  if (local || !db) { try { localStorage.setItem(LS, JSON.stringify(issues)); status('Saved in this browser only'); } catch { status('Not saved: storage is blocked'); } return; }
+  saving = true; status('Saving…');
+  try { await db.collection('issues').doc(copy.id).set(copy); status('Saved ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })); }
+  catch (err) { dirty = true; status('Not saved. Retrying…'); saveTimer = setTimeout(() => save(), 4000); }
+  finally { saving = false; }
+}
+
+// ---------- stamp ----------
+const W = 400, H = 500, B = 36, PW = 328, PH = 428;
+const DIGITS = {0:'M30 8C12 8 9 30 9 45S12 82 30 82 51 60 51 45 48 8 30 8Z',1:'M16 24L33 10V82',2:'M11 27C11 14 21 8 30 8 42 8 50 16 50 28 50 42 37 52 11 82H51',3:'M12 17C18 11 24 8 31 8 43 8 50 16 50 26S43 43 30 43C44 43 51 51 51 62 51 75 42 82 30 82 22 82 15 79 10 73',4:'M40 82V8L9 60H53',5:'M48 10H17L13 43C19 38 25 37 31 37 44 37 51 47 51 59 51 72 42 82 29 82 21 82 14 79 9 73',6:'M46 14C41 10 36 8 31 8 16 8 9 26 9 49S16 82 30 82 51 72 51 60 44 39 31 39C20 39 12 46 10 54',7:'M9 10H51L24 82',8:'M30 43C18 43 12 36 12 26S19 8 30 8 48 15 48 26 42 43 30 43C17 43 9 51 9 62S17 82 30 82 51 74 51 62 43 43 30 43Z',9:'M14 76C19 80 24 82 29 82 44 82 51 64 51 41S44 8 30 8 9 18 9 30 16 51 29 51C40 51 48 44 50 36'};
+function perfs() { let o = ''; for (let x = 20; x < W; x += 30) o += `<circle cx="${x}" cy="0" r="11"/><circle cx="${x}" cy="${H}" r="11"/>`; for (let y = 20; y < H; y += 30) o += `<circle cx="0" cy="${y}" r="11"/><circle cx="${W}" cy="${y}" r="11"/>`; return o; }
+function numberSvg(n, color) {
+  const s = String(n).padStart(2, '0'), sc = 0.62, adv = 62, x0 = B + PW - s.length * adv * sc - 14, y0 = B + 16;
+  return `<g fill="none" stroke="${color}" stroke-width="15" stroke-linecap="round" stroke-linejoin="round">${[...s].map((d, i) => `<path d="${DIGITS[d]}" transform="translate(${(x0 + i * adv * sc).toFixed(1)} ${y0}) scale(${sc})"/>`).join('')}</g>`;
+}
+function inner(svg) { return svg.replace(/^[\s\S]*?<svg[^>]*>/, '').replace(/<\/svg>\s*$/, ''); }
+function stampSvg(i) {
+  const art = i.art || SAMPLES.horse.svg;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><defs><mask id="perf"><rect width="${W}" height="${H}" fill="#fff"/><g fill="#000">${perfs()}</g></mask><clipPath id="panel"><rect x="${B}" y="${B}" width="${PW}" height="${PH}"/></clipPath></defs><g mask="url(#perf)"><rect width="${W}" height="${H}" fill="#f5fbd9"/></g><g clip-path="url(#panel)"><rect x="${B}" y="${B}" width="${PW}" height="${PH}" fill="${i.bg}"/><svg x="${B}" y="${B}" width="${PW}" height="${PH}" viewBox="0 0 ${PW} ${PH}">${inner(art)}</svg></g>${numberSvg(i.number, i.numberColor)}</svg>`;
+}
+// Art from Claude or an upload is checked: only plain shapes, only brand colours.
+const EL = new Set(['svg','g','path','rect','circle','ellipse','line','polyline','polygon']);
+const AT = new Set(['viewBox','xmlns','d','x','y','width','height','cx','cy','r','rx','ry','x1','y1','x2','y2','points','fill','stroke','stroke-width','stroke-linecap','stroke-linejoin','opacity','fill-opacity','stroke-opacity','transform','fill-rule']);
+const PAL = Object.values(PALETTE).map((h) => [h, parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]);
+function brand(c) {
+  if (!c || c === 'none') return c;
+  const m = c.trim().match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i); if (!m) return PALETTE.ink;
+  const h = m[1].length === 3 ? [...m[1]].map((x) => x + x).join('') : m[1];
+  const [r, g, b] = [0, 2, 4].map((k) => parseInt(h.slice(k, k + 2), 16));
+  return PAL.reduce((best, p) => { const d = (p[1] - r) ** 2 + (p[2] - g) ** 2 + (p[3] - b) ** 2; return d < best[1] ? [p[0], d] : best; }, ['', Infinity])[0];
+}
+function sanitizeArt(src) {
+  const doc = new DOMParser().parseFromString(src, 'image/svg+xml');
+  const root = doc.documentElement;
+  if (!root || root.nodeName !== 'svg' || doc.querySelector('parsererror')) throw new Error('That is not a valid SVG drawing.');
+  const vb = (root.getAttribute('viewBox') || '').trim().split(/[\s,]+/).map(Number);
+  const build = (el, top) => {
+    if (!EL.has(el.nodeName)) return '';
+    const attrs = [...el.attributes].filter((a) => AT.has(a.name)).map((a) => {
+      let v = a.value; if (a.name === 'fill' || a.name === 'stroke') v = brand(v);
+      if (/url\(|javascript:|expression/i.test(v)) return '';
+      return ` ${a.name}="${esc(v)}"`;
+    }).join('');
+    const kids = [...el.children].map((k) => build(k, false)).join('');
+    return top ? kids : `<${el.nodeName}${attrs}>${kids}</${el.nodeName}>`;
+  };
+  const body = build(root, true);
+  if (!body) throw new Error('The drawing has no shapes.');
+  const fit = vb.length === 4 && vb[2] > 0 ? `<g transform="scale(${(PW / vb[2]).toFixed(4)} ${(PH / vb[3]).toFixed(4)}) translate(${-vb[0]} ${-vb[1]})">${body}</g>` : body;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${PW} ${PH}">${fit}</svg>`;
+}
+let stampUrl = null;
+function renderStamp() {
+  if (!cur) return;
+  if (stampUrl) URL.revokeObjectURL(stampUrl);
+  stampUrl = URL.createObjectURL(new Blob([stampSvg(cur)], { type: 'image/svg+xml' }));
+  $('#stampimg').src = stampUrl;
+  $('#stampimg').onload = drawShare;
+  $('#swatches').innerHTML = Object.entries(PALETTE).filter(([k]) => k !== 'cream').map(([k, v]) => `<button type="button" class="sw" style="background:${v}" data-bg="${v}" aria-label="${k}" aria-pressed="${cur.bg === v}"></button>`).join('');
+  $('#numsw').innerHTML = [['cream', PALETTE.cream], ['ink', PALETTE.ink]].map(([k, v]) => `<button type="button" class="sw" style="background:${v}" data-nc="${v}" aria-label="${k} number" aria-pressed="${cur.numberColor === v}"></button>`).join('');
+  $('#redraw').hidden = !cur.art || !(cur.subject || '').trim();
+}
+$('#samples').innerHTML = Object.entries(SAMPLES).map(([k, s]) => `<button type="button" data-sample="${k}" aria-label="Sample: ${k}"><img alt="" src="${URL.createObjectURL(new Blob([stampSvg({ art: s.svg, bg: s.bg, numberColor: s.numberColor, number: 1 })], { type: 'image/svg+xml' }))}"></button>`).join('');
+$('#samples').addEventListener('click', (e) => { const b = e.target.closest('[data-sample]'); if (!b || !cur) return; const s = SAMPLES[b.dataset.sample]; Object.assign(cur, { art: s.svg, bg: s.bg, numberColor: s.numberColor }); renderStamp(); changed(); });
+$('#swatches').addEventListener('click', (e) => { const b = e.target.closest('[data-bg]'); if (!b || !cur) return; cur.bg = b.dataset.bg; cur.numberColor = ['#0a2490', '#0b5ee6', '#150e2e', '#a68de3'].includes(cur.bg) ? PALETTE.cream : PALETTE.ink; renderStamp(); changed(); });
+$('#numsw').addEventListener('click', (e) => { const b = e.target.closest('[data-nc]'); if (!b || !cur) return; cur.numberColor = b.dataset.nc; renderStamp(); changed(); });
+$('#upload').addEventListener('change', async (e) => {
+  const f = e.target.files[0]; if (!f || !cur) return; $('#drawerr').hidden = true;
+  try { cur.art = sanitizeArt(await f.text()); renderStamp(); changed(); } catch (err) { $('#drawerr').textContent = err.message; $('#drawerr').hidden = false; }
+  e.target.value = '';
+});
+
+// Share picture, drawn on a canvas (1200 x 630).
+function wrap(ctx, text, max) { const words = text.split(/\s+/); const lines = []; let line = ''; for (const w of words) { const t = line ? line + ' ' + w : w; if (ctx.measureText(t).width > max && line) { lines.push(line); line = w; } else line = t; } if (line) lines.push(line); return lines; }
+async function drawShare() {
+  const cv = $('#sharecv'), ctx = cv.getContext('2d');
+  try { await document.fonts.load('88px "Instrument Serif"'); await document.fonts.load('26px "Libre Franklin"'); } catch {}
+  ctx.fillStyle = '#150e2e'; ctx.fillRect(0, 0, 1200, 630);
+  ctx.fillStyle = '#ff8a3d'; ctx.fillRect(0, 618, 1200, 12);
+  const img = $('#stampimg');
+  if (img.complete && img.naturalWidth) { ctx.save(); ctx.translate(80 + 165, 315); ctx.rotate(-4 * Math.PI / 180); ctx.drawImage(img, -165, -206, 330, 412); ctx.restore(); }
+  const x = 474, max = 1200 - x - 80;
+  ctx.fillStyle = '#ff8a3d'; ctx.font = '26px "Libre Franklin", Arial'; ctx.textBaseline = 'alphabetic';
+  const size = (cur.title || '').length > 40 ? 72 : 88;
+  ctx.font = `${size}px "Instrument Serif", Georgia`;
+  const lines = wrap(ctx, cur.title || 'Title of the essay', max).slice(0, 3);
+  const block = 44 + lines.length * size + 56;
+  let y = 315 - block / 2 + 26;
+  ctx.font = '26px "Libre Franklin", Arial'; ctx.fillText(`No. ${cur.number} · ${cur.topic}`, x, y);
+  ctx.fillStyle = '#f5fbd9'; ctx.font = `${size}px "Instrument Serif", Georgia`;
+  y += 18; for (const l of lines) { y += size; ctx.fillText(l, x, y - size * 0.12); }
+  ctx.fillStyle = 'rgba(245,251,217,.72)'; ctx.font = '26px "Libre Franklin", Arial'; ctx.fillText('Gauge the Culture · gaugetheculture.com', x, y + 44);
+}
+
+// Draw with Claude
+let sample = null, drawing = null;
+async function draw() {
+  if (!sample || !cur) return;
+  const subject = ($('#subject').value || '').trim();
+  if (!subject) { $('#drawerr').textContent = 'Describe what the stamp should show first.'; $('#drawerr').hidden = false; return; }
+  drawing?.abort(); drawing = new AbortController();
+  $('#draw').disabled = true; $('#redraw').disabled = true; $('#drawerr').hidden = true; $('#drawnote').textContent = 'Drawing…';
+  const prompt = `You draw original flat illustrations for postage stamps of a culture newsletter.
+Draw: ${subject}
+Issue topic: ${cur.topic}. Essay title: ${cur.title || '(none yet)'}.
+Rules:
+- One SVG with viewBox="0 0 328 428". Do NOT draw a background rectangle; the background colour is added separately.
+- Flat shapes only: path, rect, circle, ellipse, polygon, line, g. No gradients, filters, text, images, masks or clip paths.
+- Colours ONLY from: ${Object.values(PALETTE).join(', ')}. Use 3 to 5 of them. Use #150e2e for a few fine detail lines (stroke-width 3 to 4, round caps).
+- Style: bold modern flat illustration like a vintage-inspired stamp: few confident shapes, overlapping parts, one small touch of character. Original work, not a copy of any known illustration or character.
+- Keep the top-right 130 x 100 area calm and simple: the issue number is printed there.
+- The main subject is large, fills the lower two thirds and may be cropped by the edges.
+- Pick a background colour from the list that contrasts with the drawing.
+Return JSON: {"svg": "<svg ...>...</svg>", "background": "#hex from the list", "numberColor": "#f5fbd9 or #150e2e, whichever reads on the background"}`;
+  try {
+    const res = await sample.json(prompt, { signal: drawing.signal, modelTier: 'complex', cache: false });
+    cur.art = sanitizeArt(String(res.svg || ''));
+    const bg = brand(String(res.background || '')); if (bg && bg !== PALETTE.cream) cur.bg = bg;
+    cur.numberColor = String(res.numberColor) === PALETTE.ink ? PALETTE.ink : PALETTE.cream;
+    renderStamp(); changed(); $('#drawnote').textContent = 'Done. Change the colours below, or try another version.';
+  } catch (err) {
+    if (err?.name === 'AbortError') return;
+    $('#drawnote').textContent = 'Claude draws original flat art in the brand colours only.';
+    $('#drawerr').textContent = err?.code === 'rate_limited' ? 'Too many drawings in a row. Wait a minute, then try again.' : err?.code === 'not_granted' ? 'Drawing is switched off for this page.' : 'The drawing did not work. Try again, or describe the subject more simply.';
+    $('#drawerr').hidden = false;
+  } finally { $('#draw').disabled = false; $('#redraw').disabled = false; }
+}
+$('#draw').addEventListener('click', draw);
+$('#redraw').addEventListener('click', draw);
+
+// ---------- publish ----------
+function renderPublish() {
+  if (!cur) return;
+  cur.html = clean(ed.innerHTML);
+  const words = counts();
+  const checks = [
+    [!!cur.title.trim(), 'Title', cur.title.trim() ? cur.title : 'Add a title on the Write tab.'],
+    [!!cur.dek.trim(), 'Summary line', cur.dek.trim() ? cur.dek : 'Add the one-sentence summary under the title.'],
+    [words >= 300, 'Essay', words >= 300 ? `${words.toLocaleString()} words` : `${words} words so far. An issue needs at least 300.`],
+    [!!cur.art, 'Stamp', cur.art ? 'Drawn' : 'Draw or choose the stamp art on the Stamp tab.'],
+    [!issues.some((i) => i.id !== cur.id && +i.number === +cur.number), 'Issue number', issues.some((i) => i.id !== cur.id && +i.number === +cur.number) ? `Another draft also uses No. ${cur.number}.` : `No. ${cur.number}, goes out ${new Date(cur.date + 'T12:00').toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })}`],
+  ];
+  $('#checks').innerHTML = checks.map(([ok, k, v]) => `<li><span class="${ok ? 'ok' : 'no'}" aria-hidden="true">${ok ? '✓' : '!'}</span><span><strong>${esc(k)}</strong><br><span class="small mut">${esc(v)}</span></span></li>`).join('');
+  const allOk = checks.every((c) => c[0]);
+  $('#ready').hidden = cur.status === 'ready'; $('#ready').disabled = !allOk;
+  $('#unready').hidden = cur.status !== 'ready';
+  $('#howto').hidden = cur.status !== 'ready';
+  $('#pubtitle').textContent = cur.status === 'ready' ? `No. ${cur.number} is ready` : 'Ready to publish?';
+  $('#sayline').textContent = `Publish issue ${cur.number} from the Studio.`;
+  $('#mdout').textContent = issueFile(cur);
+}
+$('#ready').addEventListener('click', () => { cur.status = 'ready'; save(); renderPublish(); renderList(); });
+$('#unready').addEventListener('click', () => { cur.status = 'draft'; save(); renderPublish(); renderList(); });
+$('#copymd').addEventListener('click', async () => { try { await navigator.clipboard.writeText(issueFile(cur)); $('#dlnote').textContent = 'Copied.'; } catch { $('#dlnote').textContent = 'Copy was blocked. Select the text above and copy it.'; } });
+let downloads = null;
+$('#dlall').addEventListener('click', async () => {
+  const n = cur.number, name = `${n}-${slugify(cur.title)}`;
+  const png = await new Promise((r) => $('#sharecv').toBlob(r, 'image/png'));
+  const files = [[`${name}.md`, issueFile(cur)], [`stamp-art-${n}.svg`, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 328 428" data-number-color="${cur.numberColor}"><rect width="328" height="428" fill="${cur.bg}"/>${inner(cur.art)}</svg>`], [`stamp-${n}.svg`, stampSvg(cur)]];
+  if (png) files.push([`share-${n}.png`, png]);
+  for (const [filename, data] of files) {
+    try { await downloads.save({ filename, data }); } catch (err) { if (err?.code === 'declined') continue; $('#dlnote').textContent = 'Downloads do not work here. Use Copy text, or ask Claude to publish.'; return; }
+  }
+  $('#dlnote').textContent = 'Files saved.';
+});
+
+// ---------- desktop app: save into the repo ----------
+let desktop = null, platform = '', repoOk = false;
+const REPO_KEY = 'gtc-studio-repo';
+try { $('#repo').value = localStorage.getItem(REPO_KEY) || ''; } catch {}
+function sep(base) { return base.includes('\\') ? '\\' : '/'; }
+function join(base, rel) { const s = sep(base); return base.replace(/[\\/]+$/, '') + s + rel.split('/').join(s); }
+// A folder inside WSL, seen from Windows: \\wsl.localhost\Ubuntu\home\... or \\wsl$\Ubuntu\home\...
+function wslParts(base) { const m = base.replace(/\//g, '\\').match(/^\\\\wsl(?:\.localhost|\$)\\([^\\]+)(\\.*)?$/i); return m ? { distro: m[1], path: (m[2] || '/').replace(/\\/g, '/') } : null; }
+function gitPrefix(base) {
+  const w = platform === 'win32' && wslParts(base);
+  return w ? `wsl.exe -d ${w.distro} --cd "${w.path}" -- git` : `git -C "${base.replace(/"/g, '')}"`;
+}
+function issueFiles(i) {
+  const name = `${i.number}-${slugify(i.title)}`;
+  return [
+    [`src/content/issues/${name}.md`, issueFile(i)],
+    [`stamps/art/${i.number}.svg`, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 328 428" data-number-color="${i.numberColor}"><rect width="328" height="428" fill="${i.bg}"/>${inner(i.art)}</svg>\n`],
+    [`public/stamps/${i.number}.svg`, stampSvg(i) + '\n'],
+  ];
+}
+const branchName = (i) => `issue-${i.number}-${slugify(i.title)}`.slice(0, 60);
+function gitSteps(i) {
+  const b = branchName(i), g = OFFLINE ? 'git' : gitPrefix($('#repo').value.trim());
+  const files = [...issueFiles(i).map((f) => f[0]), `public/og/${i.number}.png`];
+  return [`${g} fetch origin`, `${g} switch -c ${b} origin/main`, `${g} add ${files.join(' ')}`, `${g} commit -m "Add issue ${i.number}"`, `${g} push -u origin ${b}`];
+}
+const log = (t) => { const el = $('#log'); el.hidden = false; el.textContent += t + '\n'; el.scrollTop = el.scrollHeight; };
+$('#repo').addEventListener('input', () => { repoOk = false; $('#reposave').disabled = true; $('#gitbox').hidden = true; });
+$('#repocheck').addEventListener('click', async () => {
+  const base = $('#repo').value.trim(); $('#log').textContent = ''; $('#log').hidden = true;
+  try {
+    const pkg = JSON.parse(await desktop.fs.readFile(join(base, 'package.json'), 'utf8'));
+    if (pkg.name !== 'gaugetheculture') throw new Error('This folder is not the gaugetheculture repo.');
+    if (!(await desktop.fs.exists(join(base, 'scripts/stamp.mjs')))) throw new Error('This repo is out of date. Run git pull in it first.');
+    repoOk = true; $('#reposave').disabled = false; try { localStorage.setItem(REPO_KEY, base); } catch {}
+    log('Folder found: gaugetheculture repo.');
+  } catch (err) { repoOk = false; $('#reposave').disabled = true; log('Could not use this folder: ' + String(err.message || err).replace(/^E\w+: /, '')); }
+});
+$('#reposave').addEventListener('click', async () => {
+  if (!repoOk || !cur) return; const base = $('#repo').value.trim(); renderStamp();
+  await new Promise((res) => setTimeout(res, 400)); await drawShare();
+  if (OFFLINE) {
+    try {
+      const files = issueFiles(cur).map(([path, data]) => ({ path, data, encoding: 'utf8' }));
+      files.push({ path: `public/og/${cur.number}.png`, data: $('#sharecv').toDataURL('image/png').split(',')[1], encoding: 'base64' });
+      const out = await api('/api/save', { files });
+      out.written.forEach((w) => log(w));
+      $('#gitcmds').textContent = gitSteps(cur).join('\n'); $('#gitbox').hidden = false;
+    } catch (err) { log('Saving failed: ' + err.message); }
+    return;
+  }
+  try {
+    for (const [rel, data] of issueFiles(cur)) {
+      const path = join(base, rel); const dir = path.slice(0, path.lastIndexOf(sep(base)));
+      await desktop.fs.mkdir(dir, { recursive: true });
+      const existed = await desktop.fs.exists(path);
+      await desktop.fs.writeFile(path, data, 'utf8'); log((existed ? 'Updated ' : 'Wrote ') + rel);
+    }
+    const png = $('#sharecv').toDataURL('image/png').split(',')[1];
+    await desktop.fs.mkdir(join(base, 'public/og'), { recursive: true });
+    await desktop.fs.writeFile(join(base, `public/og/${cur.number}.png`), png, 'base64'); log(`Wrote public/og/${cur.number}.png`);
+    $('#gitcmds').textContent = gitSteps(cur).join('\n'); $('#gitbox').hidden = false;
+  } catch (err) { log('Saving failed: ' + (err.message || err)); }
+});
+$('#gitrun').addEventListener('click', async () => {
+  $('#gitrun').disabled = true; $('#prlink').hidden = true;
+  if (OFFLINE) {
+    const files = [...issueFiles(cur).map((f) => f[0]), `public/og/${cur.number}.png`];
+    let out;
+    try { out = await api('/api/git', { branch: branchName(cur), files, message: `Add issue ${cur.number}` }); } catch (err) { log('Could not run git: ' + err.message); $('#gitrun').disabled = false; return; }
+    out.log.forEach((l) => log(l));
+    if (out.committed && !out.pushed) log('Saved and committed on this computer. Push did not work (are you offline?). Press the button again when you are online.');
+    $('#gitrun').disabled = false;
+    if (!out.pushed) return;
+  } else
+  for (const cmd of gitSteps(cur)) {
+    log('> ' + cmd.replace(/^.*?-- git|^git -C "[^"]*"/, 'git'));
+    try {
+      const r = await desktop.childProcess.exec(cmd, { timeout: 120000 });
+      if (r.stdout.trim()) log(r.stdout.trim()); if (r.stderr.trim()) log(r.stderr.trim());
+      if (r.code !== 0) { log('Stopped: that command failed. Nothing after it ran.'); $('#gitrun').disabled = false; return; }
+    } catch (err) { log('Could not run git: ' + (err.message || err)); $('#gitrun').disabled = false; return; }
+  }
+  const url = `https://github.com/theezramark/gaugetheculture/pull/new/${branchName(cur)}`;
+  $('#prlink').innerHTML = `Pushed. Open the pull request: <a href="${esc(url)}">${esc(url)}</a>`; $('#prlink').hidden = false;
+  cur.status = 'published'; save(); renderList(); $('#gitrun').disabled = false;
+});
+function drawIcon() {
+  const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
+  x.fillStyle = '#150e2e'; x.fillRect(0, 0, 256, 256);
+  x.fillStyle = '#f5fbd9'; x.fillRect(48, 36, 160, 184);
+  x.fillStyle = '#150e2e'; for (let k = 0; k < 8; k++) { for (const [cx, cy] of [[58 + k * 20, 36], [58 + k * 20, 220]]) { x.beginPath(); x.arc(cx, cy, 6, 0, 7); x.fill(); } }
+  for (let k = 0; k < 9; k++) { for (const [cx, cy] of [[48, 46 + k * 20.5], [208, 46 + k * 20.5]]) { x.beginPath(); x.arc(cx, cy, 6, 0, 7); x.fill(); } }
+  x.fillStyle = '#a68de3'; x.fillRect(64, 52, 128, 152);
+  x.fillStyle = '#ff8a3d'; x.beginPath(); x.arc(128, 136, 44, 0, 7); x.fill();
+  x.strokeStyle = '#150e2e'; x.lineWidth = 8; x.lineCap = 'round'; x.beginPath(); x.moveTo(128, 136); x.lineTo(150, 112); x.stroke();
+  return c.toDataURL('image/png');
+}
+async function setupDesktop(d) {
+  desktop = d;
+  if (d?.fs) {
+    d.app.dock.setIcon(drawIcon()).catch(() => {});
+    try { platform = await d.os.platform(); } catch {}
+    $('#localbox').hidden = false;
+    return;
+  }
+  const st = await d?.install?.state().catch(() => 'unavailable');
+  if (st === 'available' || (st === 'installed' && d.install.open)) {
+    const b = $('#install'); b.hidden = false; b.textContent = st === 'installed' ? 'Open app' : 'Install as app';
+    b.onclick = async () => { const r = await d.install[st === 'installed' ? 'open' : 'request']().catch(() => 'failed'); if (r === 'installed') b.textContent = 'Installed'; };
+  }
+}
+
+// ---------- boot ----------
+function startLocal(msg) {
+  local = true;
+  try { issues = JSON.parse(localStorage.getItem(LS) || '[]'); } catch { issues = []; }
+  if (!issues.length) issues.push(blank());
+  cur = { ...issues[0] }; fill(); renderList(); route(); status(msg);
+}
+async function bootOffline() {
+  route();
+  $('#draw').disabled = true; $('#drawnote').textContent = 'Drawing with Claude needs the internet. Use a sample, or draw in the online Studio, download the art and upload it here.';
+  $('#localbox').hidden = false; $('#repo').closest('.f').hidden = true; $('#repo').closest('.f').nextElementSibling.hidden = true; $('#repocheck').hidden = true;
+  if (!TOKEN) { status('Open the link that `npm run studio` printed in your terminal.'); return; }
+  try {
+    const info = await api('/api/info'); issues = info.drafts; repoOk = true; $('#reposave').disabled = false;
+    if (!issues.length) { const n = blank(); issues.push(n); cur = n; fill(); save(true); } else { cur = { ...[...issues].sort((a, b) => b.updatedAt - a.updatedAt)[0] }; fill(); }
+    renderList(); route(); status('Offline Studio · drafts are saved on this computer');
+    log(`Repo: ${info.repo}`);
+  } catch (err) { status('Could not reach the local server: ' + err.message); }
+}
+if (OFFLINE) bootOffline(); else (async () => {
+  route();
+  const timer = setTimeout(() => { if (!db) startLocal('Working in this browser only. Your account storage did not answer.'); }, 10000);
+  const [d, s, dl, dk] = await Promise.all([claude.use('db').catch(() => null), claude.use('sample').catch(() => null), claude.use('downloads').catch(() => null), claude.use('desktop').catch(() => null)]);
+  setupDesktop(dk);
+  sample = s; downloads = dl;
+  if (!s) { $('#draw').disabled = true; $('#drawnote').textContent = 'Drawing with Claude is not available here. Use a sample or upload a drawing.'; }
+  if (dl) $('#dlall').hidden = false;
+  if (!d) { clearTimeout(timer); if (!local) startLocal('Working in this browser only. Sign in to claude.ai to save to your account.'); return; }
+  db = d; let first = true;
+  db.collection('issues').onSnapshot((snap) => {
+    clearTimeout(timer);
+    if (snap.metadata?.fromCache && first && !snap.docs.length) return; // wait for the server before deciding it is empty
+    issues = snap.docs.map((x) => ({ ...x.data() }));
+    if (first) {
+      first = false; local = false;
+      if (!issues.length) { const n = blank(); issues.push(n); cur = n; fill(); save(true); }
+      else { cur = { ...[...issues].sort((a, b) => b.updatedAt - a.updatedAt)[0] }; fill(); }
+      status('All changes are saved to your account');
+      route();
+    }
+    renderList();
+  }, () => { clearTimeout(timer); if (!local) startLocal('Working in this browser only. Your account storage gave an error.'); });
+})();
+}
+</script>
+</body>
+</html>
