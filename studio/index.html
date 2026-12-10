@@ -207,15 +207,18 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--surf);border:1p
       <div class="row"><button class="btn sec" type="button" id="copymd">Copy text</button><button class="btn sec" type="button" id="dlall" hidden>Download files</button></div>
       <p class="small mut" id="dlnote"></p>
       <div class="panel" id="localbox" hidden style="margin-top:24px">
-        <h3>Save into your repo folder</h3>
-        <div class="f"><label for="repo">Repo folder on this computer</label><input id="repo" placeholder="\\wsl.localhost\Ubuntu\home\you\gaugetheculture"></div>
-        <p class="small mut" style="margin:6px 0 0">In WSL, type <code>explorer.exe .</code> inside the repo folder and copy the address from the window that opens.</p>
-        <div class="row"><button class="btn sec" type="button" id="repocheck">Check folder</button><button class="btn" type="button" id="reposave" disabled>Save issue files</button></div>
-        <div id="gitbox" hidden>
-          <p class="small" style="margin:16px 0 6px">Next, these commands put the files on a new branch and push it to GitHub:</p>
-          <pre id="gitcmds"></pre>
-          <div class="row"><button class="btn" type="button" id="gitrun">Run these commands</button></div>
-        </div>
+        <h3>Folders on this computer</h3>
+        <div class="f" id="draftsf"><label for="drafts">Drafts folder</label><div class="row" style="margin:0;flex-wrap:nowrap"><input id="drafts" style="flex:1"><button class="btn sec" type="button" id="draftsopen">Open</button></div></div>
+        <div class="f" style="margin-top:12px"><label for="repo">Repo folder</label><input id="repo" placeholder="\\wsl.localhost\Ubuntu\home\you\gaugetheculture"></div>
+        <p class="small mut" id="repohint" style="margin:6px 0 0">In WSL, type <code>explorer.exe .</code> inside the repo folder and copy the address from the window that opens.</p>
+        <div class="row"><button class="btn sec" type="button" id="repocheck">Check setup</button></div>
+        <ul class="checks small" id="setup" style="margin:8px 0 0"></ul>
+      </div>
+      <div class="panel" id="pubbox" hidden>
+        <h3>Publish this issue</h3>
+        <div class="f"><label for="rkey">Resend key, for the email draft (not saved)</label><input id="rkey" type="password" autocomplete="off" placeholder="re_… (leave empty to skip the email)"></div>
+        <div class="row"><button class="btn" type="button" id="pubnow" disabled>Publish now</button></div>
+        <ol class="checks small" id="steps" style="margin-top:12px"></ol>
         <pre id="log" hidden></pre>
         <p class="small" id="prlink" hidden></p>
       </div>
@@ -401,6 +404,7 @@ async function save(now) {
   const copy = { ...cur };
   const k = issues.findIndex((x) => x.id === copy.id); if (k >= 0) issues[k] = copy; else issues.push(copy);
   dirty = false;
+  if (FOLDER) { saving = true; try { await folderSave(copy); status('Saved in your drafts folder ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })); } catch (err) { dirty = true; status('Not saved: ' + String(err.message || err).replace(/^E\w+: /, '')); } finally { saving = false; } return; }
   if (OFFLINE) { try { await api('/api/drafts/' + copy.id, copy, 'PUT'); status('Saved on this computer ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })); } catch (err) { dirty = true; status('Not saved: ' + err.message); } return; }
   if (local || !db) { try { localStorage.setItem(LS, JSON.stringify(issues)); status('Saved in this browser only'); } catch { status('Not saved: storage is blocked'); } return; }
   saving = true; status('Saving…');
@@ -546,6 +550,7 @@ function renderPublish() {
   ];
   $('#checks').innerHTML = checks.map(([ok, k, v]) => `<li><span class="${ok ? 'ok' : 'no'}" aria-hidden="true">${ok ? '✓' : '!'}</span><span><strong>${esc(k)}</strong><br><span class="small mut">${esc(v)}</span></span></li>`).join('');
   const allOk = checks.every((c) => c[0]);
+  if (FOLDER) { $('#ready').hidden = true; $('#unready').hidden = true; $('#howto').hidden = true; $('#pubnow').disabled = !(allOk && repoOk); $('#pubtitle').textContent = cur.status === 'published' ? `No. ${cur.number} is published` : 'Ready to publish?'; $('#mdout').textContent = issueFile(cur); return; }
   $('#ready').hidden = cur.status === 'ready'; $('#ready').disabled = !allOk;
   $('#unready').hidden = cur.status !== 'ready';
   $('#howto').hidden = cur.status !== 'ready';
@@ -568,93 +573,215 @@ $('#dlall').addEventListener('click', async () => {
   $('#dlnote').textContent = 'Files saved.';
 });
 
-// ---------- desktop app: save into the repo ----------
-let desktop = null, platform = '', repoOk = false;
-const REPO_KEY = 'gtc-studio-repo';
-try { $('#repo').value = localStorage.getItem(REPO_KEY) || ''; } catch {}
-function sep(base) { return base.includes('\\') ? '\\' : '/'; }
-function join(base, rel) { const s = sep(base); return base.replace(/[\\/]+$/, '') + s + rel.split('/').join(s); }
-// A folder inside WSL, seen from Windows: \\wsl.localhost\Ubuntu\home\... or \\wsl$\Ubuntu\home\...
-function wslParts(base) { const m = base.replace(/\//g, '\\').match(/^\\\\wsl(?:\.localhost|\$)\\([^\\]+)(\\.*)?$/i); return m ? { distro: m[1], path: (m[2] || '/').replace(/\\/g, '/') } : null; }
-function gitPrefix(base) {
-  const w = platform === 'win32' && wslParts(base);
-  return w ? `wsl.exe -d ${w.distro} --cd "${w.path}" -- git` : `git -C "${base.replace(/"/g, '')}"`;
+// ---------- drafts as readable files in a folder (desktop app and offline server) ----------
+// Each draft is <number>-<slug>.md (front matter + Markdown) with <number>-<slug>.stamp.svg next to it.
+// Published drafts move into the Published subfolder.
+let io = null, FOLDER = false, desktop = null, platform = '', repoOk = false;
+const DRAFTS_KEY = 'gtc-studio-drafts', REPO_KEY = 'gtc-studio-repo';
+try { $('#repo').value = localStorage.getItem(REPO_KEY) || ''; $('#drafts').value = localStorage.getItem(DRAFTS_KEY) || ''; } catch {}
+const draftBase = (i) => `${i.number}-${slugify(i.title)}`;
+function draftText(i) {
+  const fm = { id: i.id, number: i.number, title: i.title, dek: i.dek, topic: i.topic, date: i.date, status: i.status, subject: i.subject || '', updatedAt: i.updatedAt };
+  return '---\n' + Object.entries(fm).map(([k, v]) => `${k}: ${typeof v === 'number' ? v : JSON.stringify(String(v ?? ''))}`).join('\n') + '\n---\n\n' + toMarkdown(i.html) + '\n';
 }
+function parseDraft(text) {
+  const m = text.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/);
+  const d = {}; if (!m) return { body: text, d };
+  for (const line of m[1].split(/\r?\n/)) {
+    const k = line.match(/^(\w+):\s*(.*)$/); if (!k) continue;
+    let v = k[2].trim(); try { v = v.startsWith('"') ? JSON.parse(v) : (/^-?\d+(\.\d+)?$/.test(v) ? Number(v) : v); } catch {}
+    d[k[1]] = v;
+  }
+  return { d, body: m[2] };
+}
+function artText(i) { return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 328 428" data-number-color="${i.numberColor}"><rect width="328" height="428" fill="${i.bg}"/>${inner(i.art)}</svg>\n`; }
+function parseArt(svg) {
+  const nc = svg.match(/data-number-color="([^"]+)"/)?.[1];
+  const bg = svg.match(/<rect width="328" height="428" fill="([^"]+)"\s*\/>/)?.[1];
+  const art = sanitizeArt(svg.replace(/<rect width="328" height="428" fill="[^"]+"\s*\/>/, ''));
+  return { art, bg: bg ? brand(bg) : PALETTE.lavender, numberColor: nc === PALETTE.ink ? PALETTE.ink : PALETTE.cream };
+}
+// Markdown (the small set the Studio writes) back to editor HTML.
+function mdInline(t) {
+  const keep = []; t = t.replace(/\\([*_`\\[\]#>-])/g, (_, c) => { keep.push(c); return `\u0000${keep.length - 1}\u0000`; });
+  t = esc(t)
+    .replace(/\[([^\]]+)\]\((https:\/\/[^)\s]+)\)/g, (_, a, h) => `<a href="${h}">${a}</a>`)
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*([^*]+)\*/g, '<em>$1</em>');
+  return t.replace(/\u0000(\d+)\u0000/g, (_, k) => esc(keep[k]));
+}
+function mdToHtml(md) {
+  return md.replace(/<!--[\s\S]*?-->/g, '').split(/\r?\n\s*\r?\n/).map((b) => b.trim()).filter(Boolean).map((b) => {
+    if (b.startsWith('## ')) return `<h2>${mdInline(b.slice(3))}</h2>`;
+    if (b.startsWith('> ')) return `<blockquote><p>${mdInline(b.replace(/^> ?/gm, '').replace(/\n/g, ' '))}</p></blockquote>`;
+    if (/^- /.test(b)) return `<ul>${b.split(/\n/).map((l) => `<li>${mdInline(l.replace(/^- /, ''))}</li>`).join('')}</ul>`;
+    if (/^\d+\. /.test(b)) return `<ol>${b.split(/\n/).map((l) => `<li>${mdInline(l.replace(/^\d+\. /, ''))}</li>`).join('')}</ol>`;
+    return `<p>${mdInline(b.replace(/\n/g, ' '))}</p>`;
+  }).join('');
+}
+async function folderLoad() {
+  const files = await io.list();
+  const byName = Object.fromEntries(files.map((f) => [f.name, f.text]));
+  const out = [];
+  for (const f of files) {
+    if (!f.name.endsWith('.md')) continue;
+    const { d, body } = parseDraft(f.text); const base = f.name.slice(0, -3);
+    const i = { ...blank(), ...d, id: /^[a-z0-9]{2,40}$/.test(String(d.id)) ? d.id : 'i' + Math.random().toString(36).slice(2, 10), html: clean(mdToHtml(body)), _file: base };
+    i.number = Math.max(1, parseInt(i.number, 10) || 1); if (!TOPICS.includes(i.topic)) i.topic = 'Television';
+    const svg = byName[base + '.stamp.svg'];
+    if (svg) { try { Object.assign(i, parseArt(svg)); } catch { i.art = ''; } } else i.art = '';
+    i.markdown = toMarkdown(i.html); out.push(i);
+  }
+  return out;
+}
+async function folderSave(copy) {
+  let base = draftBase(copy);
+  const clash = issues.some((x) => x.id !== copy.id && x._file === base);
+  if (clash) base += '-' + copy.id.slice(-4);
+  if (copy._file && copy._file !== base) { await io.rename(copy._file + '.md', base + '.md'); await io.rename(copy._file + '.stamp.svg', base + '.stamp.svg'); }
+  await io.write(base + '.md', draftText(copy));
+  if (copy.art) await io.write(base + '.stamp.svg', artText(copy));
+  copy._file = base; if (cur && cur.id === copy.id) cur._file = base;
+  const k = issues.findIndex((x) => x.id === copy.id); if (k >= 0) issues[k]._file = base;
+}
+// The desktop app reads and writes the folder directly.
+function sepOf(base) { return base.includes('\\') ? '\\' : '/'; }
+function join(base, rel) { const s = sepOf(base); return base.replace(/[\\/]+$/, '') + s + rel.split('/').join(s); }
+const deskIO = {
+  async list() {
+    const dir = $('#drafts').value.trim(); await desktop.fs.mkdir(dir, { recursive: true });
+    const out = [];
+    for (const e of await desktop.fs.readdir(dir)) if (e.isFile && /\.(md|stamp\.svg)$/.test(e.name)) out.push({ name: e.name, text: await desktop.fs.readFile(join(dir, e.name), 'utf8') });
+    return out;
+  },
+  write: (name, text) => desktop.fs.writeFile(join($('#drafts').value.trim(), name), text, 'utf8'),
+  async rename(a, b) { const d = $('#drafts').value.trim(); if (await desktop.fs.exists(join(d, a))) await desktop.fs.rename(join(d, a), join(d, b)); },
+  async archive(names) { const d = $('#drafts').value.trim(); await desktop.fs.mkdir(join(d, 'Published'), { recursive: true }); for (const n of names) if (await desktop.fs.exists(join(d, n))) await desktop.fs.rename(join(d, n), join(d, 'Published/' + n)); },
+};
+// The offline server does the same through its API (folder studio/drafts in the repo).
+const srvIO = {
+  async list() { return (await api('/api/drafts')).files; },
+  write: (name, text) => api('/api/drafts/' + encodeURIComponent(name), { text }, 'PUT'),
+  rename: (a, b) => api('/api/drafts-rename', { from: a, to: b }),
+  archive: (names) => api('/api/drafts-archive', { names }),
+};
+
+// ---------- publishing: repo files, git, pull request, check, merge, live, email ----------
+function wslParts(base) { const m = base.replace(/\//g, '\\').match(/^\\\\wsl(?:\.localhost|\$)\\([^\\]+)(\\.*)?$/i); return m ? { distro: m[1], path: (m[2] || '/').replace(/\\/g, '/') } : null; }
 function issueFiles(i) {
   const name = `${i.number}-${slugify(i.title)}`;
-  return [
-    [`src/content/issues/${name}.md`, issueFile(i)],
-    [`stamps/art/${i.number}.svg`, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 328 428" data-number-color="${i.numberColor}"><rect width="328" height="428" fill="${i.bg}"/>${inner(i.art)}</svg>\n`],
-    [`public/stamps/${i.number}.svg`, stampSvg(i) + '\n'],
-  ];
+  return [[`src/content/issues/${name}.md`, issueFile(i)], [`stamps/art/${i.number}.svg`, artText(i)], [`public/stamps/${i.number}.svg`, stampSvg(i) + '\n']];
 }
 const branchName = (i) => `issue-${i.number}-${slugify(i.title)}`.slice(0, 60);
-function gitSteps(i) {
-  const b = branchName(i), g = OFFLINE ? 'git' : gitPrefix($('#repo').value.trim());
-  const files = [...issueFiles(i).map((f) => f[0]), `public/og/${i.number}.png`];
-  return [`${g} fetch origin`, `${g} switch -c ${b} origin/main`, `${g} add ${files.join(' ')}`, `${g} commit -m "Add issue ${i.number}"`, `${g} push -u origin ${b}`];
+// Runs one fixed command in the repo. Commands never contain text you typed (titles, keys).
+async function sh(cmd, opts = {}) {
+  if (OFFLINE) return api('/api/run', { cmd, input: opts.input });
+  const base = $('#repo').value.trim(), w = platform === 'win32' && wslParts(base);
+  const full = w ? `wsl.exe -d ${w.distro} --cd "${w.path}" -- bash -lc "${cmd.replace(/"/g, '\\"')}"` : cmd;
+  try {
+    const r = await desktop.childProcess.exec(full, { cwd: w ? undefined : base, timeout: opts.timeout || 180000, input: opts.input });
+    return { code: r.code, out: (r.stdout + '\n' + r.stderr).trim() };
+  } catch (err) { return { code: 1, out: String(err.message || err) }; }
 }
+const NODE = 'source ~/.nvm/nvm.sh >/dev/null 2>&1; node';
 const log = (t) => { const el = $('#log'); el.hidden = false; el.textContent += t + '\n'; el.scrollTop = el.scrollHeight; };
-$('#repo').addEventListener('input', () => { repoOk = false; $('#reposave').disabled = true; $('#gitbox').hidden = true; });
-$('#repocheck').addEventListener('click', async () => {
-  const base = $('#repo').value.trim(); $('#log').textContent = ''; $('#log').hidden = true;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const STEP_NAMES = ['Save the issue files into the repo', 'Commit and push a new branch', 'Open the pull request', 'Wait for the green check', 'Merge', 'Wait until it is live on gaugetheculture.com', 'Create the email draft in Resend', 'Move the draft to Published'];
+function steps(state) { $('#steps').innerHTML = STEP_NAMES.map((n, k) => `<li><span class="${state[k] === 'ok' ? 'ok' : 'no'}" aria-hidden="true">${{ ok: '✓', run: '…', fail: '✕', skip: '–' }[state[k]] || '·'}</span><span>${esc(n)}${state[k] === 'skip' ? ' <span class="mut">(skipped)</span>' : ''}</span></li>`).join(''); }
+
+async function checkSetup() {
+  const rows = []; const row = (ok, k, v) => rows.push([ok, k, v]);
+  repoOk = false;
   try {
-    const pkg = JSON.parse(await desktop.fs.readFile(join(base, 'package.json'), 'utf8'));
-    if (pkg.name !== 'gaugetheculture') throw new Error('This folder is not the gaugetheculture repo.');
-    if (!(await desktop.fs.exists(join(base, 'scripts/stamp.mjs')))) throw new Error('This repo is out of date. Run git pull in it first.');
-    repoOk = true; $('#reposave').disabled = false; try { localStorage.setItem(REPO_KEY, base); } catch {}
-    log('Folder found: gaugetheculture repo.');
-  } catch (err) { repoOk = false; $('#reposave').disabled = true; log('Could not use this folder: ' + String(err.message || err).replace(/^E\w+: /, '')); }
-});
-$('#reposave').addEventListener('click', async () => {
-  if (!repoOk || !cur) return; const base = $('#repo').value.trim(); renderStamp();
-  await new Promise((res) => setTimeout(res, 400)); await drawShare();
-  if (OFFLINE) {
-    try {
-      const files = issueFiles(cur).map(([path, data]) => ({ path, data, encoding: 'utf8' }));
-      files.push({ path: `public/og/${cur.number}.png`, data: $('#sharecv').toDataURL('image/png').split(',')[1], encoding: 'base64' });
-      const out = await api('/api/save', { files });
-      out.written.forEach((w) => log(w));
-      $('#gitcmds').textContent = gitSteps(cur).join('\n'); $('#gitbox').hidden = false;
-    } catch (err) { log('Saving failed: ' + err.message); }
-    return;
-  }
-  try {
-    for (const [rel, data] of issueFiles(cur)) {
-      const path = join(base, rel); const dir = path.slice(0, path.lastIndexOf(sep(base)));
-      await desktop.fs.mkdir(dir, { recursive: true });
-      const existed = await desktop.fs.exists(path);
-      await desktop.fs.writeFile(path, data, 'utf8'); log((existed ? 'Updated ' : 'Wrote ') + rel);
+    if (FOLDER && !OFFLINE) { await desktop.fs.mkdir($('#drafts').value.trim(), { recursive: true }); row(true, 'Drafts folder', $('#drafts').value.trim()); }
+    if (!OFFLINE) {
+      const base = $('#repo').value.trim(); if (!base) throw new Error('Paste the repo folder first.');
+      const pkg = JSON.parse(await desktop.fs.readFile(join(base, 'package.json'), 'utf8'));
+      if (pkg.name !== 'gaugetheculture') throw new Error('The repo folder is not the gaugetheculture repo.');
+      try { localStorage.setItem(REPO_KEY, base); } catch {}
     }
-    const png = $('#sharecv').toDataURL('image/png').split(',')[1];
-    await desktop.fs.mkdir(join(base, 'public/og'), { recursive: true });
-    await desktop.fs.writeFile(join(base, `public/og/${cur.number}.png`), png, 'base64'); log(`Wrote public/og/${cur.number}.png`);
-    $('#gitcmds').textContent = gitSteps(cur).join('\n'); $('#gitbox').hidden = false;
-  } catch (err) { log('Saving failed: ' + (err.message || err)); }
-});
-$('#gitrun').addEventListener('click', async () => {
-  $('#gitrun').disabled = true; $('#prlink').hidden = true;
-  if (OFFLINE) {
-    const files = [...issueFiles(cur).map((f) => f[0]), `public/og/${cur.number}.png`];
-    let out;
-    try { out = await api('/api/git', { branch: branchName(cur), files, message: `Add issue ${cur.number}` }); } catch (err) { log('Could not run git: ' + err.message); $('#gitrun').disabled = false; return; }
-    out.log.forEach((l) => log(l));
-    if (out.committed && !out.pushed) log('Saved and committed on this computer. Push did not work (are you offline?). Press the button again when you are online.');
-    $('#gitrun').disabled = false;
-    if (!out.pushed) return;
-  } else
-  for (const cmd of gitSteps(cur)) {
-    log('> ' + cmd.replace(/^.*?-- git|^git -C "[^"]*"/, 'git'));
-    try {
-      const r = await desktop.childProcess.exec(cmd, { timeout: 120000 });
-      if (r.stdout.trim()) log(r.stdout.trim()); if (r.stderr.trim()) log(r.stderr.trim());
-      if (r.code !== 0) { log('Stopped: that command failed. Nothing after it ran.'); $('#gitrun').disabled = false; return; }
-    } catch (err) { log('Could not run git: ' + (err.message || err)); $('#gitrun').disabled = false; return; }
+    row(true, 'Repo folder', OFFLINE ? 'this repo' : $('#repo').value.trim());
+    const g = await sh('git status --porcelain --branch'); row(g.code === 0, 'git', g.code === 0 ? (g.out.split('\n')[0] || 'ready') : g.out);
+    const gh = await sh('gh auth status'); row(gh.code === 0, 'GitHub CLI (gh)', gh.code === 0 ? 'Signed in' : 'Not ready. In WSL run: sudo apt install gh, then gh auth login');
+    const nd = await sh(`${NODE} --version`); row(nd.code === 0, 'Node.js', nd.code === 0 ? nd.out : 'Not found in WSL');
+    repoOk = rows.every((x) => x[0]);
+  } catch (err) { row(false, 'Setup', String(err.message || err).replace(/^E\w+: /, '')); }
+  $('#setup').innerHTML = rows.map(([ok, k, v]) => `<li><span class="${ok ? 'ok' : 'no'}" aria-hidden="true">${ok ? '✓' : '!'}</span><span><strong>${esc(k)}</strong><br><span class="mut">${esc(v)}</span></span></li>`).join('');
+  renderPublish();
+}
+$('#repocheck').addEventListener('click', checkSetup);
+$('#repo').addEventListener('input', () => { repoOk = false; renderPublish(); });
+$('#drafts').addEventListener('change', async () => { try { localStorage.setItem(DRAFTS_KEY, $('#drafts').value.trim()); } catch {} await bootFolder(); });
+$('#draftsopen').addEventListener('click', () => desktop?.shell?.openPath($('#drafts').value.trim()).catch(() => {}));
+
+async function publishNow() {
+  if (!cur || !repoOk) return;
+  flush(); await save();
+  const st = Array(8).fill(''); const set = (k, v) => { st[k] = v; steps(st); };
+  const fail = (k, msg) => { set(k, 'fail'); log(msg); $('#pubnow').disabled = false; };
+  $('#pubnow').disabled = true; $('#log').textContent = ''; $('#prlink').hidden = true; steps(st);
+  const i = { ...cur }, slug = `${i.number}-${slugify(i.title)}`, b = branchName(i);
+  // 1 files
+  set(0, 'run'); renderStamp(); await sleep(400); await drawShare();
+  try {
+    const files = issueFiles(i).map(([path, data]) => ({ path, data, encoding: 'utf8' }));
+    files.push({ path: `public/og/${i.number}.png`, data: $('#sharecv').toDataURL('image/png').split(',')[1], encoding: 'base64' });
+    if (OFFLINE) (await api('/api/save', { files })).written.forEach(log);
+    else { const base = $('#repo').value.trim(); for (const f of files) { const p = join(base, f.path); await desktop.fs.mkdir(p.slice(0, p.lastIndexOf(sepOf(p))), { recursive: true }); await desktop.fs.writeFile(p, f.data, f.encoding); log('Wrote ' + f.path); } }
+    set(0, 'ok');
+  } catch (err) { return fail(0, 'Saving failed: ' + (err.message || err)); }
+  // 2 git
+  set(1, 'run');
+  const paths = [...issueFiles(i).map((f) => f[0]), `public/og/${i.number}.png`].join(' ');
+  for (const c of ['git fetch origin', `git switch -c ${b} origin/main || git switch ${b}`, `git add -- ${paths}`, `git diff --cached --quiet || git commit -m 'Add issue ${i.number}'`, `git push -u origin ${b}`]) {
+    log('> ' + c); const r = await sh(c); if (r.out) log(r.out); if (r.code !== 0) return fail(1, 'Stopped. If you are offline, connect and press Publish now again.');
   }
-  const url = `https://github.com/theezramark/gaugetheculture/pull/new/${branchName(cur)}`;
-  $('#prlink').innerHTML = `Pushed. Open the pull request: <a href="${esc(url)}">${esc(url)}</a>`; $('#prlink').hidden = false;
-  cur.status = 'published'; save(); renderList(); $('#gitrun').disabled = false;
-});
+  set(1, 'ok');
+  // 3 pull request (reuse it if one is already open)
+  set(2, 'run');
+  let r = await sh(`gh pr view ${b} --json url --jq .url`);
+  if (r.code !== 0) { r = await sh(`gh pr create --base main --head ${b} --title 'Issue ${i.number}' --body 'Published from GTC Studio.'`); if (r.code !== 0) return fail(2, r.out); }
+  const prUrl = (r.out.match(/https:\/\/github\.com\/\S+\/pull\/\d+/) || [''])[0];
+  if (prUrl) { $('#prlink').innerHTML = `Pull request: <a href="${esc(prUrl)}">${esc(prUrl)}</a>`; $('#prlink').hidden = false; }
+  set(2, 'ok');
+  // 4 checks: wait until Cloudflare's build check reports and passes
+  set(3, 'run'); let passed = false;
+  for (let k = 0; k < 60; k++) {
+    r = await sh(`gh pr checks ${b}`);
+    if (r.code === 0 && /pass/i.test(r.out)) { passed = true; break; }
+    if (r.code === 1 && /fail/i.test(r.out)) { log(r.out); return fail(3, 'The build check failed, so nothing was merged. Open the pull request to see why.'); }
+    await sleep(10000);
+  }
+  if (!passed) return fail(3, 'The check did not finish in 10 minutes. Nothing was merged. Press Publish now again later.');
+  set(3, 'ok');
+  // 5 merge
+  set(4, 'run'); r = await sh(`gh pr merge ${b} --squash --delete-branch`); log(r.out);
+  if (r.code !== 0) return fail(4, 'Merge failed. Nothing is live yet.');
+  set(4, 'ok');
+  // 6 live
+  set(5, 'run'); let live = false;
+  for (let k = 0; k < 40; k++) { r = await sh(`curl -s -o /dev/null -w '%{http_code}' https://gaugetheculture.com/issues/${slug}/`); if (r.out.trim().endsWith('200')) { live = true; break; } await sleep(15000); }
+  if (!live) return fail(5, 'Merged, but the page is not live after 10 minutes. Check Workers & Pages > gaugetheculture > Deployments in Cloudflare.');
+  set(5, 'ok'); log(`Live: https://gaugetheculture.com/issues/${slug}/`);
+  // 7 email draft
+  const key = $('#rkey').value.trim(); $('#rkey').value = '';
+  if (!key) set(6, 'skip');
+  else if (!/^re_[A-Za-z0-9_]+$/.test(key)) { set(6, 'fail'); log('That does not look like a Resend key, so no email draft was made. The issue is live.'); }
+  else {
+    set(6, 'run'); r = await sh(`${NODE} scripts/create-broadcast.mjs ${slug} --yes --from-live`, { input: key + '\n' });
+    log(r.out.replace(/re_[A-Za-z0-9_]+/g, 're_…')); set(6, r.code === 0 ? 'ok' : 'fail');
+    if (r.code === 0) log('Next: open Resend > Broadcasts, send yourself a test, then press Send.');
+  }
+  // 8 archive + leave the repo on an up-to-date main
+  set(7, 'run');
+  cur.status = 'published'; await save();
+  if (FOLDER) { try { await io.archive([cur._file + '.md', cur._file + '.stamp.svg']); issues = issues.filter((x) => x.id !== cur.id); } catch (err) { log('Could not move the draft: ' + (err.message || err)); } }
+  await sh('git switch main && git pull --ff-only');
+  set(7, 'ok'); renderList(); $('#pubnow').disabled = false;
+  status(`No. ${i.number} is live`);
+}
+$('#pubnow').addEventListener('click', publishNow);
+
 function drawIcon() {
   const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
   x.fillStyle = '#150e2e'; x.fillRect(0, 0, 256, 256);
@@ -666,20 +793,28 @@ function drawIcon() {
   x.strokeStyle = '#150e2e'; x.lineWidth = 8; x.lineCap = 'round'; x.beginPath(); x.moveTo(128, 136); x.lineTo(150, 112); x.stroke();
   return c.toDataURL('image/png');
 }
-async function setupDesktop(d) {
-  desktop = d;
-  if (d?.fs) {
-    d.app.dock.setIcon(drawIcon()).catch(() => {});
-    try { platform = await d.os.platform(); } catch {}
-    $('#localbox').hidden = false;
-    return;
-  }
+async function showInstall(d) {
   const st = await d?.install?.state().catch(() => 'unavailable');
   if (st === 'available' || (st === 'installed' && d.install.open)) {
     const b = $('#install'); b.hidden = false; b.textContent = st === 'installed' ? 'Open app' : 'Install as app';
-    b.onclick = async () => { const r = await d.install[st === 'installed' ? 'open' : 'request']().catch(() => 'failed'); if (r === 'installed') b.textContent = 'Installed'; };
+    b.onclick = async () => { const res = await d.install[st === 'installed' ? 'open' : 'request']().catch(() => 'failed'); if (res === 'installed') b.textContent = 'Installed'; };
   }
 }
+async function bootFolder() {
+  FOLDER = true; dirty = false;
+  $('#localbox').hidden = false; $('#pubbox').hidden = false;
+  try {
+    issues = await folderLoad();
+    if (!issues.length) { const n = blank(); issues.push(n); cur = n; fill(); await save(); }
+    else { cur = { ...[...issues].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))[0] }; fill(); }
+    renderList(); route(); status('Drafts are saved in your drafts folder');
+  } catch (err) { status('Could not open the drafts folder: ' + String(err.message || err).replace(/^E\w+: /, '')); }
+}
+// Pick up edits made to the files in another app, when you come back to the window.
+addEventListener('focus', async () => {
+  if (!FOLDER || dirty || saving) return;
+  try { const fresh = await folderLoad(); if (JSON.stringify(fresh.map((x) => [x.id, x.updatedAt])) === JSON.stringify(issues.map((x) => [x.id, x.updatedAt]))) return; issues = fresh; const again = cur && issues.find((x) => x.id === cur.id); if (again) { cur = { ...again }; fill(); } renderList(); } catch {}
+});
 
 // ---------- boot ----------
 function startLocal(msg) {
@@ -691,20 +826,24 @@ function startLocal(msg) {
 async function bootOffline() {
   route();
   $('#draw').disabled = true; $('#drawnote').textContent = 'Drawing with Claude needs the internet. Use a sample, or draw in the online Studio, download the art and upload it here.';
-  $('#localbox').hidden = false; $('#repo').closest('.f').hidden = true; $('#repo').closest('.f').nextElementSibling.hidden = true; $('#repocheck').hidden = true;
+  $('#draftsf').hidden = true; $('#repo').closest('.f').hidden = true; $('#repohint').hidden = true;
   if (!TOKEN) { status('Open the link that `npm run studio` printed in your terminal.'); return; }
-  try {
-    const info = await api('/api/info'); issues = info.drafts; repoOk = true; $('#reposave').disabled = false;
-    if (!issues.length) { const n = blank(); issues.push(n); cur = n; fill(); save(true); } else { cur = { ...[...issues].sort((a, b) => b.updatedAt - a.updatedAt)[0] }; fill(); }
-    renderList(); route(); status('Offline Studio · drafts are saved on this computer');
-    log(`Repo: ${info.repo}`);
-  } catch (err) { status('Could not reach the local server: ' + err.message); }
+  io = srvIO; await bootFolder(); checkSetup();
 }
 if (OFFLINE) bootOffline(); else (async () => {
   route();
   const timer = setTimeout(() => { if (!db) startLocal('Working in this browser only. Your account storage did not answer.'); }, 10000);
   const [d, s, dl, dk] = await Promise.all([claude.use('db').catch(() => null), claude.use('sample').catch(() => null), claude.use('downloads').catch(() => null), claude.use('desktop').catch(() => null)]);
-  setupDesktop(dk);
+  if (dk?.fs) {
+    clearTimeout(timer); desktop = dk; io = deskIO; sample = s; downloads = dl;
+    dk.app.dock.setIcon(drawIcon()).catch(() => {});
+    try { platform = await dk.os.platform(); } catch {}
+    if (!$('#drafts').value) { let home = '~'; try { home = await dk.os.homedir(); } catch {} $('#drafts').value = join(home, 'Documents/GTC Drafts'); }
+    if (!s) { $('#draw').disabled = true; $('#drawnote').textContent = 'Drawing with Claude is not available here. Use a sample or upload a drawing.'; }
+    await bootFolder(); if ($('#repo').value) checkSetup();
+    return;
+  }
+  showInstall(dk);
   sample = s; downloads = dl;
   if (!s) { $('#draw').disabled = true; $('#drawnote').textContent = 'Drawing with Claude is not available here. Use a sample or upload a drawing.'; }
   if (dl) $('#dlall').hidden = false;
