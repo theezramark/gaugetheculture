@@ -18,7 +18,7 @@ const d = issue.data;
 const others = (await getIssues()).filter((i) => i.id !== issue.id).slice(0, 3);
 const iso = d.date.toISOString().slice(0, 10);
 ---
-<Base title={d.title} description={d.dek} active="Issues">
+<Base title={d.title} description={d.dek} active="Issues" published={d.date}>
   <article>
     <header class="wrap article-head">
       <p class="article-head__crumbs">
