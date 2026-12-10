@@ -33,7 +33,13 @@ npm install -D wrangler@latest    # Cloudflare's command line tool
 npm run dev                       # open http://localhost:4321
 ```
 
-## Write a new issue
+## Write a new issue (the easy way)
+
+Open **GTC Studio** (https://claude.ai/artifact/9UBf33U5Lh8K6NkQ8LFeKJ). Write the essay on the Write tab,
+draw the stamp on the Stamp tab, then press **Mark as ready** on the Publish tab and tell Claude:
+"Publish issue N from the Studio." Claude opens a pull request; you merge it.
+
+## Write a new issue (by hand)
 
 1. Copy `src/content/issues/_template.md` and rename it, e.g. `1-your-title.md`.
 2. Change the front matter (the block between the `---` lines) and write the essay below it.
